@@ -1,29 +1,42 @@
-# Codingendless
+[![Codingendless · 百大计划，点击星图浏览全部作品](docs/profile.svg)](docs/products.md)
 
-本地开发运行 `npm run dev`，打开 http://127.0.0.1:4173/ 。产品清单为空时会显示 58 个示例。也可以通过 `/?demo=1` 查看示例。
+## 我在用 100 款产品拼一张自画像
 
-[六款示意产品](http://127.0.0.1:4173/?demo=starter) 展示前六格的点亮效果，包括日格、随记、调色、拾音、橙钟和像素集。所有示例仅在开发预览中提供，不会写入产品清单或正式构建。
+你好，我是 **Codingendless**。我把头像分成 100 格，每上线一款产品，就随机揭开一格。上面的星图记录着「百大计划」的进度。
 
-运行 `npm run build` 生成可托管的 `dist/`。运行 `npm run preview`，在 http://127.0.0.1:4174/ 预览构建结果。每个上架产品揭开一格。产品清单保存在 `public/products.js`，图标和预览图保存在 `public/assets/products/`。构建和预览不依赖其他项目目录。
+我喜欢从一个小问题开始写代码。几百个同姓的人，能不能用各自的头像拼出一个姓？今天终于收拾好了书桌，值不值得一枚徽章？
 
-## 部署到 Vercel
+<table>
+  <tr>
+    <td width="50%" valign="top">
+      <a href="https://baijia.deeplorex.com/"><img src="public/assets/products/fname-preview.webp" width="100%" alt="姓氏拼图的百家姓选择页"></a>
+      <br>
+      <strong><a href="https://baijia.deeplorex.com/">姓氏拼图 ↗</a></strong>
+      <p>选一个姓，放上你的头像。每来一个人，这个字就多一个像素。</p>
+    </td>
+    <td width="50%" valign="top">
+      <a href="https://pin.deeplorex.com/"><img src="public/assets/products/pingrown-preview.webp" width="100%" alt="一枚成就的今日表扬单"></a>
+      <br>
+      <strong><a href="https://pin.deeplorex.com/">一枚成就 ↗</a></strong>
+      <p>写下今天做成的一件小事，给自己颁一枚专属徽章。</p>
+    </td>
+  </tr>
+</table>
 
-导入 GitHub 仓库时使用项目根目录。`vercel.json` 已指定构建命令 `npm run build` 和输出目录 `dist`。产品管理页只在本机运行。修改产品后，将更新后的清单和素材一起提交并推送到 GitHub。
+**[浏览全部作品 →](docs/products.md)**
 
-## 浏览百大计划
+## 桌面工具 · 神兵系列
 
-每款产品从整张头像的 100 个格子中随机分配一格，位置不重复，刷新后保持不变。每次打开页面或点击「重播点亮」时，已上线的产品按新的随机顺序亮起。「产品目录」仍按上线顺序排列。
+我写了三款本地工具，分别以古剑命名。
 
-点击迷雾可以触发光波。已上线的产品可从头像或「产品目录」打开。「隐藏图标」可以单独欣赏已揭开的画像。系统开启减少动态效果时，页面默认静止。
+<img src="public/assets/products/chunjun.png" width="22" alt="">　**[纯钧](https://github.com/Deeplorex/Chunjun)**　批量压缩、裁剪和转换图片，导出前可以预览效果。
 
-光轨和星尘由 `public/sky.js` 绘制。[背景与生成提示词](docs/nightfall.md)。
+<img src="public/assets/products/zhanlu.png" width="22" alt="">　**[湛卢](https://github.com/Deeplorex/Zhanlu)**　拆分、合并 PDF，把扫描件变成可以搜索的文档。
 
-## 管理产品
+<img src="public/assets/products/rhizome.png" width="22" alt="">　**[龙盾](https://github.com/Deeplorex/Loongdun)**　在本地保存密码和密钥，也记下每把密钥用在哪些项目里。
 
-运行 `npm run admin`，打开 [本地产品管理页](http://127.0.0.1:4175/admin/)。填写名称和产品类型，上传 Logo。App 必须上传预览图，Web 可以使用官网嵌入预览或上传图片。支持 PNG、JPG 和 WebP。
+---
 
-暂时没有域名时，上传预览图并留空跳转链接。产品仍会点亮，点击时显示大图。之后在对应产品下点击「补充链接」，输入域名并保存即可。已有链接可通过「编辑」更换。只填写域名时会自动加上 `https://`。
+如果你也刚做出一款产品，欢迎来 [星火场](https://vibember.dev/) 找第一批试用者。
 
-保存、下架或重新上架会自动更新 `dist/`。管理页的「查看首页」打开这份构建。下架会收回原格的头像，编辑和重新上架都沿用原格。部署时上传 `dist/`。
-
-TornPick 的原位保留为已停运记录，不计入进度。正式构建不会包含该产品的名称、链接和图标。恢复运营时先在管理页编辑并保存新链接，再手动重新上架。
+[百大计划源码](https://github.com/Codingendless/Codingendless) · [开发指南](docs/development.md)
