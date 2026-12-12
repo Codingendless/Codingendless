@@ -1,0 +1,10 @@
+/dist/
+/.build-*/
+/output/
+/.playwright-cli/
+/.vercel/
+/node_modules/
+/public/assets/portrait.png
+.env*
+!.env.example
+*.log

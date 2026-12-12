@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>像素集</title>
+<link rel="icon" href="../assets/favicon.png?v=code">
+<link rel="stylesheet" href="./demo.css">
+<script type="module" src="./demo.js"></script>
+<style>
+body { --paper:#eeedff; --ink:#282150; }
+main { display:flex; min-height:calc(100svh - 66px); align-items:center; justify-content:space-around; gap:22px; padding:20px 0; }
+h1 { font-size:clamp(30px,5vw,56px); }
+p { font:14px/2 Consolas,monospace; color:#5d5792; }
+.colors { display:flex; gap:10px; margin:24px 0; }
+.colors button { width:32px; height:32px; background:var(--paint); border-radius:6px; }
+.colors button[aria-pressed="true"] { outline:2px solid var(--ink); outline-offset:3px; }
+main canvas { width:min(45vw,60svh,440px); aspect-ratio:1; border:6px solid var(--ink); border-radius:5px; box-shadow:8px 8px #aca2ff; cursor:crosshair; touch-action:none; }
+@media(max-width:550px) {
+  main { flex-direction:column-reverse; gap:30px; text-align:center; justify-content:center; }
+  main canvas { width:min(80vw,42svh); }
+  .colors { margin:18px 0; }
+}
+</style>
+</head>
+<body>
+<header><strong>像素集 <small>PIXEL STUDIO</small></strong><a href="../?demo=starter">← 百大计划</a></header>
+<main>
+  <div>
+    <p>12 × 12 PX</p>
+    <h1>像素画板</h1>
+    <div class="colors" aria-label="选取颜色"></div>
+    <button class="action">重置画板</button>
+  </div>
+  <canvas width="480" height="480" aria-label="像素猫，点按或拖动格子上色"></canvas>
+</main>
+<script>
+const canvas = document.querySelector("canvas");
+const ctx = canvas.getContext("2d");
+const colors = ["#ffffff","#282150","#ff9c45","#ff6588","#5950d2","#5dcfa9"];
+let selected = 3;
+const palette = document.querySelector(".colors");
+colors.forEach((color,index) => {
+  const button = document.createElement("button");
+  button.style.setProperty("--paint", color);
+  button.setAttribute("aria-label", ["白色","墨色","橙色","粉色","紫色","薄荷绿"][index]);
+  button.setAttribute("aria-pressed", selected===index);
+  button.onclick = () => {
+    palette.children[selected].setAttribute("aria-pressed", false);
+    selected = index;
+    button.setAttribute("aria-pressed", true);
+  };
+  palette.append(button);
+});
+function paint(x,y,ink) {
+  ctx.fillStyle = colors[ink];
+  ctx.fillRect(x*40,y*40,39,39);
+}
+function reset() {
+  ctx.fillStyle = "#dbd8ee";
+  ctx.fillRect(0,0,480,480);
+  const cat = [
+    "000000000000","011000000110","012100001210","012211112210",
+    "012222222210","122222222221","122122221221","123220022321",
+    "122001100221","012000000210","001111111100","000000000000"
+  ];
+  cat.forEach((row,y)=>[...row].forEach((color,x)=>paint(x,y,color)));
+}
+function draw(event) {
+  const x = Math.floor(event.offsetX / canvas.clientWidth * 12);
+  const y = Math.floor(event.offsetY / canvas.clientHeight * 12);
+  paint(x,y,selected);
+}
+canvas.onpointerdown = event => { canvas.setPointerCapture(event.pointerId); draw(event); };
+canvas.onpointermove = event => { if (canvas.hasPointerCapture(event.pointerId)) draw(event); };
+document.querySelector(".action").onclick = reset;
+reset();
+</script>
+</body>
+</html>

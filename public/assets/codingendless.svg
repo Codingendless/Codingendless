@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none">
+  <title>Codingendless</title>
+  <defs>
+    <linearGradient id="gold" x1="14" y1="4" x2="38" y2="61" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#fff3c4"/>
+      <stop offset=".43" stop-color="#ffcb7a"/>
+      <stop offset=".76" stop-color="#d0924c"/>
+      <stop offset="1" stop-color="#ffdf99"/>
+    </linearGradient>
+  </defs>
+  <path fill="url(#gold)" d="M44 7.75A28.5 28.5 0 1 0 44 56.25L37.9 49.9A19.6 19.6 0 1 1 37.9 14.1Z"/>
+  <path fill="#fff1c2" d="M29.5 18H37L26.5 46H19Z"/>
+  <path fill="url(#gold)" d="M45.5 14 63.5 32 45.5 50 39.7 44.2 51.9 32 39.7 19.8Z"/>
+</svg>

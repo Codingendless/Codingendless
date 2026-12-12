@@ -1,0 +1,99 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#243537">
+  <title>产品管理 · Codingendless</title>
+  <link rel="icon" href="/media/favicon.png?v=code">
+  <link rel="stylesheet" href="./style.css">
+  <script type="module" src="./main.js"></script>
+</head>
+<body>
+  <header class="top shell">
+    <a class="brand" href="./"><img src="/media/codingendless.svg" alt="" width="35" height="35"><span>Codingendless</span></a>
+    <a class="home-link" href="/" target="_blank" rel="noopener">查看首页 <span aria-hidden="true">↗</span></a>
+  </header>
+
+  <main class="shell">
+    <div class="page-head">
+      <h1>产品管理</h1>
+      <div class="page-actions">
+        <p id="progress"><span id="count">0</span><span class="counter-total"> / 100</span> 个已上架</p>
+        <button id="quick-add" class="quick-add text-button" type="button" hidden>新增</button>
+      </div>
+    </div>
+
+    <div class="workspace">
+      <section class="list-panel" aria-label="产品列表">
+        <div class="list-head" aria-hidden="true">
+          <span>格子</span><span>产品</span><span>状态</span><span>操作</span>
+        </div>
+        <p id="list-message" class="list-message" aria-live="polite">正在读取产品…</p>
+        <ol class="products" id="products"></ol>
+        <p id="list-status" class="status list-status" role="status"></p>
+      </section>
+
+      <section class="editor" id="editor" aria-labelledby="editor-title">
+        <div class="editor-head">
+          <h2 id="editor-title">新增产品</h2>
+          <button id="clear-editor" class="text-button" type="button" hidden>取消编辑</button>
+        </div>
+
+        <form id="product-form">
+          <fieldset id="form-fields" disabled>
+            <div class="field">
+              <label for="name">产品名称</label>
+              <input id="name" name="name" maxlength="80" required autocomplete="off">
+            </div>
+            <div class="field">
+              <label for="url">跳转链接</label>
+              <input id="url" name="url" inputmode="url" placeholder="填写域名，留空则打开预览图">
+            </div>
+            <div class="field">
+              <label for="type">产品类型</label>
+              <select id="type" name="type">
+                <option value="web">Web</option>
+                <option value="app">App</option>
+              </select>
+            </div>
+            <div class="upload">
+              <div class="upload-preview" id="logo-thumbnail" aria-hidden="true"><span>＋</span></div>
+              <div class="upload-fields">
+                <label for="logo">Logo</label>
+                <input id="logo" name="logo" type="file" accept="image/png,image/jpeg,image/webp" aria-describedby="logo-info">
+                <small id="logo-info">PNG、JPG、WebP，最多 4 MB</small>
+              </div>
+            </div>
+            <div class="upload screenshot">
+              <div class="upload-preview" id="screenshot-thumbnail" aria-hidden="true"><span>＋</span></div>
+              <div class="upload-fields">
+                <label for="preview-image">产品预览图</label>
+                <input id="preview-image" name="previewImage" type="file" accept="image/png,image/jpeg,image/webp" aria-describedby="app-info">
+                <small id="app-info">PNG、JPG、WebP，最多 12 MB</small>
+              </div>
+            </div>
+            <button class="primary-button" id="save" type="submit">保存并上架</button>
+          </fieldset>
+          <p id="form-status" class="status" role="status"></p>
+        </form>
+      </section>
+    </div>
+  </main>
+
+  <template id="product-template">
+    <li class="product-row">
+      <span class="slot-index"></span>
+      <div class="identity">
+        <span class="row-logo" aria-hidden="true"><span></span></span>
+        <div class="identity-text"><strong></strong><a target="_blank" rel="noopener noreferrer"></a></div>
+      </div>
+      <span class="publication"></span>
+      <div class="actions">
+        <button class="text-button" type="button" data-edit>编辑</button>
+        <button class="text-button" type="button" data-publication></button>
+      </div>
+    </li>
+  </template>
+</body>
+</html>

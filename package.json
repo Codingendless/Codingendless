@@ -1,0 +1,11 @@
+{
+  "name": "codingendless",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "node scripts/serve.mjs",
+    "build": "node scripts/build.mjs",
+    "preview": "node scripts/serve.mjs 4174 dist",
+    "admin": "node scripts/admin.mjs"
+  }
+}

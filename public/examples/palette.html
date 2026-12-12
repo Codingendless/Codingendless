@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>调色</title>
+<link rel="icon" href="../assets/favicon.png?v=code">
+<link rel="stylesheet" href="./demo.css">
+<script type="module" src="./demo.js"></script>
+<style>
+body { --paper:#f8f4ec; --ink:#351d2c; }
+.tools { display:flex; align-items:center; justify-content:space-between; margin:5vh auto 4vh; }
+h1 { font:600 clamp(30px,5vw,58px)/1.4 "Noto Serif SC",serif; }
+p { font:13px/1.5 Consolas,monospace; letter-spacing:.09em; }
+#palette { display:flex; border-radius:14px; overflow:hidden; height:clamp(204px,48svh,525px); }
+#palette span { flex:1; display:flex; align-items:end; justify-content:center; padding:18px 0; font:bold clamp(13px,2vw,20px) Consolas,monospace; transition:background-color 240ms ease; }
+@media (max-width:510px){
+  .tools { margin:28px 0; }
+  #palette { flex-direction:column; height:62svh; }
+  #palette span { align-items:center; justify-content:end; padding:0 24px; font-size:17px; }
+}
+</style>
+</head>
+<body>
+<header><strong>调色 <small>PALETTE</small></strong><a href="../?demo=starter">← 百大计划</a></header>
+<main>
+  <div class="tools">
+    <div aria-live="polite"><p></p><h1></h1></div>
+    <button class="action">换一组 ↻</button>
+  </div>
+  <div id="palette" aria-label="配色方案"><span></span><span></span><span></span><span></span><span></span></div>
+</main>
+<script>
+const themes = [
+  ["落日海岸", "20394B", "67A998", "F9D38A", "FA8561", "AA355A"],
+  ["山间来信", "17433C", "54926C", "B7CD98", "F7ECCE", "C95A31"],
+  ["蓝莓汽水", "272252", "564ACC", "859AF6", "FFB9CC", "FFE6B6"],
+  ["烤栗子", "432A2A", "8E4931", "D28045", "F6C37F", "FFEFCE"]
+];
+let index = 0;
+function render() {
+  const [name, ...colors] = themes[index];
+  document.querySelector("h1").textContent = name;
+  document.querySelector("p").textContent = "0" + (index + 1) + " / 04";
+  document.querySelectorAll("#palette span").forEach((swatch, n) => {
+    const color = colors[n];
+    swatch.textContent = swatch.style.backgroundColor = "#" + color;
+    const [r,g,b] = color.match(/../g).map(value => parseInt(value,16));
+    swatch.style.color = r*.299 + g*.587 + b*.114 > 145 ? "#1a1421" : "#fff";
+  });
+}
+document.querySelector("button").onclick = () => { index = (index + 1) % themes.length; render(); };
+render();
+</script>
+</body>
+</html>

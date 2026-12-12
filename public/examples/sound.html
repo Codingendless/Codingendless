@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>拾音</title>
+<link rel="icon" href="../assets/favicon.png?v=code">
+<link rel="stylesheet" href="./demo.css">
+<script type="module" src="./demo.js"></script>
+<style>
+body { --paper:#102233; --ink:#98f7db; background:radial-gradient(ellipse at 50% 54%,#154b58,var(--paper) 67%); }
+main { text-align:center; display:flex; flex-direction:column; justify-content:center; align-items:center; min-height:calc(100svh - 66px); padding:20px 0; }
+h1 { font:500 clamp(32px,5vw,63px) "Noto Serif SC",serif; letter-spacing:.18em; text-indent:.18em; color:#ebfff8; }
+p { margin-top:10px; letter-spacing:.22em; font-size:12px; }
+.wave { width:100%; height:clamp(125px,32svh,360px); margin:2.5vh auto 4.5vh; display:flex; align-items:center; justify-content:space-between; }
+.wave i { width:.38%; border-radius:6px; background:linear-gradient(#a2ffe1,#47dccc,#4698cb); box-shadow:0 0 11px #71eec955; }
+@media (prefers-reduced-motion:no-preference) {
+  .playing .wave i { animation:swell 1.35s ease-in-out alternate infinite; }
+  @keyframes swell { to {transform:scaleY(.36)} }
+}
+</style>
+</head>
+<body>
+<header><strong>拾音 <small>AMBIENT</small></strong><a href="../?demo=starter">← 百大计划</a></header>
+<main>
+  <h1>深海潮汐</h1>
+  <p>海浪白噪音</p>
+  <div class="wave" aria-hidden="true"></div>
+  <button class="action">▶　播放潮声</button>
+</main>
+<script>
+const wave = document.querySelector(".wave");
+for (let i=0; i<=100; i++) {
+  const bar = document.createElement("i");
+  bar.style.height = 4 + 95 * Math.sin(i * Math.PI/100)**2 * (.28 + .72 * Math.sin(i * .15)**2) * (.45 + .55 * Math.cos(i * 1.31)**2) + "%";
+  bar.style.animationDelay = (-i * .066) + "s";
+  wave.append(bar);
+}
+
+// Filter generated noise and let a slow sine wave control the surf.
+function ocean() {
+  const context = new AudioContext();
+  const source = context.createBufferSource();
+  source.buffer = context.createBuffer(1,context.sampleRate * 3,context.sampleRate);
+  const samples = source.buffer.getChannelData(0);
+  for (let i=0;i<samples.length;i++) samples[i] = Math.random()*2-1;
+  source.loop = true;
+  const filter = context.createBiquadFilter();
+  filter.frequency.value = 950;
+  const gain = context.createGain();
+  gain.gain.value = .1;
+  const tide = context.createOscillator();
+  tide.frequency.value = .12;
+  const depth = context.createGain();
+  depth.gain.value = .067;
+  tide.connect(depth).connect(gain.gain);
+  source.connect(filter).connect(gain).connect(context.destination);
+  tide.start();
+  source.start();
+  return context;
+}
+let audio;
+const button = document.querySelector("button");
+function stop() {
+  audio?.close();
+  audio = undefined;
+  document.body.classList.remove("playing");
+  button.textContent = "▶　播放潮声";
+}
+button.onclick = () => {
+  if (audio) return stop();
+  audio = ocean();
+  document.body.classList.add("playing");
+  button.textContent = "Ⅱ　停止播放";
+};
+window.addEventListener("pagehide", stop);
+</script>
+</body>
+</html>

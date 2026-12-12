@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>日格</title>
+<link rel="icon" href="../assets/favicon.png?v=code">
+<script type="module" src="./product.js"></script>
+<style>
+*{box-sizing:border-box}
+body{margin:0;color:#293a31;background:#f3ebd8;font:16px "Microsoft YaHei",sans-serif}
+main{width:min(91%,1024px);margin-inline:auto}
+header{height:57px;border-bottom:1px solid #c7c8b3;display:flex;align-items:center;justify-content:space-between}
+header b{font-size:19px;letter-spacing:-.04em}header span{font-size:13px;color:#536a53}
+.hero{display:grid;grid-template-columns:1fr 1fr;gap:20px;min-height:270px;padding:24px 0 16px;align-items:stretch}
+.copy{align-self:center}.copy time{font:700 13px "Cascadia Mono",Consolas,monospace;color:#874930;letter-spacing:.12em}
+h1{font:700 clamp(25px,6vw,51px)/1.19 "Noto Serif SC","SimSun",serif;letter-spacing:-.075em;margin:10px 0 15px;text-wrap:balance}
+p{margin:0;color:#4a5b46;font-size:14px}
+.clock{position:relative;display:grid;place-items:center;container-type:inline-size;min-height:214px;overflow:hidden;border-radius:5px;background:linear-gradient(0deg,#45644b44 1px,transparent 1px),linear-gradient(90deg,#45644b44 1px,transparent 1px),#c7d1b3;background-size:16px 16px}
+.dial{position:relative;width:min(70cqw,193px);aspect-ratio:1;border-radius:50%;display:grid;place-items:center;background:repeating-conic-gradient(#edddb573 0deg 1deg,transparent 1deg 15deg),#ca895f;box-shadow:8px 13px 25px #374f3e4f}
+.dial::before{content:"";position:absolute;inset:8px;background:radial-gradient(ellipse at 28% 24%,#efc58b,#d48d61 59%,#b46844);border-radius:50%}
+.dial::after{content:"";position:absolute;top:28%;left:50%;transform-origin:bottom;transform:rotate(47deg);height:22%;width:2px;background:#f9e2be;border-radius:2px}
+.dial i{position:relative;height:6px;width:6px;background:#f4e2bd;border-radius:50%}
+.week{display:grid;grid-template-columns:repeat(7,1fr);gap:6px}
+.week span{padding:10px 0;text-align:center;border:1px solid #c0c5ac;font-size:12px}
+.week .today{background:#385040;border-color:#385040;color:#f8ead2}
+.other{min-height:88vh;display:grid;align-content:center;justify-items:center}
+.other .mark{width:82px;height:82px;border-radius:22px;background:var(--tile)}
+.other .mark canvas{display:block;width:100%;height:100%}
+.other h1{margin:20px 0}
+@media(max-width:415px){.hero{gap:11px;min-height:225px}.clock{min-height:165px}.copy p{font-size:12px}}
+</style>
+</head>
+<body>
+<main id="main">
+<header><b>◴ 日格</b><span>今天　　回顾</span></header>
+<section class="hero">
+  <div class="copy"><time>12.12&nbsp; / &nbsp;周六</time><h1>把时间留给<br>今天。</h1><p>日程、记录和每个专注片刻。</p></div>
+  <div class="clock" aria-hidden="true"><span class="dial"><i></i></span></div>
+</section>
+<div class="week" aria-label="本周"><span>一</span><span>二</span><span>三</span><span>四</span><span>五</span><span class="today">六</span><span>日</span></div>
+</main>
+</body>
+</html>

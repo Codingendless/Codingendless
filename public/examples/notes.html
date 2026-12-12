@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>随记</title>
+<link rel="icon" href="../assets/favicon.png?v=code">
+<style>
+*{box-sizing:border-box}body{margin:0;background:#d4dac9;color:#293829;font:15px "Microsoft YaHei",sans-serif}
+.notes-screen{width:min(100%,390px);margin-inline:auto;min-height:696px;background:#f3eee1;padding:24px 23px 0;display:flex;flex-direction:column}
+.status{display:flex;justify-content:space-between;align-items:center;padding-inline:4px;color:#2c3e30;font:600 13px Consolas,monospace}
+h1{font:700 37px/1.1 "Noto Serif SC","SimSun",serif;letter-spacing:-.08em;margin:36px 0 16px}
+.cover{overflow:hidden;position:relative;min-height:171px;border-radius:10px;background:#d9e0c7;display:flex;align-items:center;padding:16px}
+.cover h2{position:relative;z-index:1;font:700 22px/1.3 "Noto Serif SC","SimSun",serif;margin:0}
+.paper{position:absolute;right:30px;top:28px;width:95px;height:126px;border-radius:4px;transform:rotate(16deg);background:repeating-linear-gradient(180deg,#f6f0db 0 13px,#c8c3ad 14px,#f6f0db 15px);box-shadow:7px 12px 24px #394a384b}
+.paper::before{content:"";position:absolute;left:-37px;top:12px;width:81px;height:106px;background:#c2855d;border-radius:3px;transform:rotate(-30deg);z-index:-1}
+.paper::after{content:"";position:absolute;left:6px;top:8px;width:29px;height:7px;border-radius:3px;background:#7d9778}
+h2.recent{margin:27px 0 7px;font-size:14px;color:#54644f}
+article{border-bottom:1px solid #d7d6c7;padding:13px 0}
+article b{font-size:15px;display:block}article time{font:12px Consolas,monospace;color:#606857;display:block;margin-top:6px}
+footer{margin-top:auto;display:flex;justify-content:space-between;padding:21px 5px 16px;color:#506345;font-size:13px}
+</style>
+</head>
+<body>
+<main class="notes-screen">
+  <div class="status"><span>9:41</span><span aria-hidden="true">▴ ◒ ▰</span></div>
+  <h1>随记</h1>
+  <div class="cover"><h2>写下<br>此刻的想法</h2><span class="paper" aria-hidden="true"></span></div>
+  <h2 class="recent">最近笔记</h2>
+  <article><b>周末去山里走走</b><time>12.12</time></article>
+  <article><b>窗边读书笔记</b><time>12.10</time></article>
+  <article><b>冬日清单</b><time>12.07</time></article>
+  <footer><span>笔记</span><span>收藏</span><span>新建 ＋</span></footer>
+</main>
+</body>
+</html>

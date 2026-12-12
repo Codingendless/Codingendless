@@ -1,0 +1,110 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#06141f">
+  <meta name="description" content="Codingendless 的百大计划。每上线一个产品，就揭开头像的一格迷雾。">
+  <title>Codingendless · 百大计划</title>
+  <link rel="canonical" href="https://codingendless.com/">
+  <link rel="icon" type="image/png" href="./assets/favicon.png?v=code">
+  <link rel="preload" as="image" href="./assets/nightfall.webp">
+  <link rel="stylesheet" href="./style.css">
+  <script type="module" src="./main.js"></script>
+</head>
+<body>
+  <div class="landscape" aria-hidden="true"></div>
+  <canvas class="sky" aria-hidden="true"></canvas>
+  <svg class="symbols" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+    <defs>
+      <symbol id="spark" viewBox="0 0 24 24">
+        <path fill="currentColor" stroke="none" d="M12 0C13.6 9.6 14.4 10.4 24 12 14.4 13.6 13.6 14.4 12 24 10.4 14.4 9.6 13.6 0 12 9.6 10.4 10.4 9.6 12 0Z"/>
+      </symbol>
+      <symbol id="eye" viewBox="0 0 24 24">
+        <path d="M2 12Q6 5 12 5T22 12Q18 19 12 19T2 12Z"/><circle cx="12" cy="12" r="3"/>
+      </symbol>
+      <symbol id="close" viewBox="0 0 24 24"><path d="M5 5 19 19M19 5 5 19"/></symbol>
+      <symbol id="arrow" viewBox="0 0 24 24"><path d="M5 19 19 5M6 5h13v13"/></symbol>
+    </defs>
+  </svg>
+  <header class="top">
+    <a class="brand" href="./" aria-label="Codingendless 首页" title="codingendless.com">
+      <img class="brand-icon" src="./assets/codingendless.svg" alt="" width="40" height="40">
+      <span>Codingendless</span>
+    </a>
+    <button id="catalog-open" type="button" aria-haspopup="dialog" aria-controls="catalog">
+      <svg aria-hidden="true" viewBox="0 0 24 24">
+        <rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/>
+        <rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/>
+      </svg>
+      产品目录
+    </button>
+  </header>
+
+  <main class="portrait-stage" aria-labelledby="project-title">
+    <div class="heading">
+      <h1 id="project-title">
+        <span aria-hidden="true" class="flourish"><svg><use href="#spark"/></svg></span>
+        百大计划
+        <span aria-hidden="true" class="flourish"><svg><use href="#spark"/></svg></span>
+      </h1>
+      <p>每上线一个产品，就点亮一格头像</p>
+    </div>
+    <div class="frame">
+      <div class="mist" aria-hidden="true"></div>
+      <div class="wall" id="wall" role="group" aria-label="由产品逐格点亮的头像"></div>
+      <div class="trim" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
+    </div>
+    <div class="controls">
+      <button type="button" id="replay" hidden>
+        <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 4v6h6M3.6 9A9 9 0 1 1 4 16"/></svg>
+        重播点亮
+      </button>
+      <div class="progress" role="progressbar" aria-label="头像点亮进度" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
+        <span class="progress-number" aria-hidden="true"><b>0</b><span>/</span>100</span>
+        <span class="meter" aria-hidden="true"><span><svg><use href="#spark"/></svg></span></span>
+      </div>
+      <button type="button" id="artwork" hidden>
+        <svg aria-hidden="true" viewBox="0 0 24 24"><use href="#eye"/><path class="slash" d="M4 3 20 21"/></svg>
+        <span>隐藏图标</span>
+      </button>
+    </div>
+    <noscript><p>启用 JavaScript 后即可打开产品入口。</p></noscript>
+  </main>
+
+  <dialog id="catalog" aria-labelledby="catalog-title">
+    <div class="catalog-head">
+      <h2 id="catalog-title">产品目录</h2>
+      <button type="button" class="icon-button" aria-label="关闭目录" autofocus>
+        <svg aria-hidden="true"><use href="#close"/></svg>
+      </button>
+    </div>
+    <ol></ol>
+    <p class="empty-catalog" hidden>第一个产品上线后，会在这里点亮第一格。</p>
+  </dialog>
+
+  <dialog id="product-detail" aria-labelledby="detail-name" aria-describedby="detail-description">
+    <div class="catalog-head">
+      <span class="preview-brand"></span>
+      <h2 id="detail-name"></h2>
+      <button type="button" class="icon-button" aria-label="关闭预览" autofocus>
+        <svg aria-hidden="true"><use href="#close"/></svg>
+      </button>
+    </div>
+    <img alt="">
+    <p id="detail-description"></p>
+  </dialog>
+
+  <aside class="preview" id="preview" hidden aria-hidden="true">
+    <div class="preview-head">
+      <span class="preview-brand"></span>
+      <div class="preview-label">
+        <strong class="preview-title"></strong>
+        <span class="preview-address"></span>
+      </div>
+      <span class="preview-platform"></span>
+    </div>
+    <div class="preview-media"></div>
+  </aside>
+</body>
+</html>

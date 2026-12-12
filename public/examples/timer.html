@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>橙钟</title>
+<link rel="icon" href="../assets/favicon.png?v=code">
+<link rel="stylesheet" href="./demo.css">
+<script type="module" src="./demo.js"></script>
+<style>
+body { --paper:#ffeed7; --ink:#382518; background:#e1c7aa; }
+.screen { margin:auto; width:min(100%,430px); min-height:100svh; padding:0 25px 30px; background:var(--paper); }
+header { width:100%; height:76px; }
+main { text-align:center; }
+h1 { margin:46px auto 8px; font:700 32px/1.4 "Noto Serif SC",serif; }
+p { color:#8c5838; font-size:14px; }
+.dial { position:relative; display:grid; place-items:center; margin:40px auto; width:min(72vw,275px); aspect-ratio:1; border-radius:50%; background:repeating-conic-gradient(#ffe5ad 0deg 1deg,#f76b31 1deg 6deg); box-shadow:0 14px 29px #d882323b; }
+.dial::before { position:absolute; content:""; inset:14px; border-radius:50%; background:radial-gradient(ellipse at 32% 24%,#ff9746,#e74c1e); }
+time { position:relative; font:600 clamp(46px,15vw,66px) Consolas,monospace; color:white; letter-spacing:-.06em; }
+.action { width:76%; font-size:17px; padding:16px; }
+#reset { display:block; margin:14px auto 0; padding:11px 28px; color:#805032; }
+</style>
+</head>
+<body>
+<div class="screen">
+<header><strong>橙钟</strong><a href="../?demo=starter">← 百大计划</a></header>
+<main>
+  <h1>专注一刻</h1>
+  <p>留出 25 分钟，只做一件事。</p>
+  <div class="dial"><time>25:00</time></div>
+  <button class="action">开始专注</button>
+  <button id="reset">重置</button>
+</main>
+</div>
+<script>
+const total = 25 * 60 * 1000;
+const toggle = document.querySelector(".action");
+const clock = document.querySelector("time");
+let remaining = total, deadline, interval;
+function show() {
+  const seconds = Math.ceil(remaining / 1000);
+  clock.textContent = [Math.floor(seconds/60), seconds%60].map(v=>String(v).padStart(2,"0")).join(":");
+}
+function pause() {
+  clearInterval(interval);
+  interval = undefined;
+  toggle.textContent = remaining ? "继续专注" : "再来一次";
+}
+function tick() {
+  remaining = Math.max(0, deadline - Date.now());
+  show();
+  if (!remaining) pause();
+}
+toggle.onclick = () => {
+  if (interval) { tick(); pause(); return; }
+  deadline = Date.now() + (remaining || total);
+  toggle.textContent = "暂停";
+  interval = setInterval(tick,250);
+  tick();
+};
+document.querySelector("#reset").onclick = () => {
+  pause();
+  remaining = total;
+  toggle.textContent = "开始专注";
+  show();
+};
+</script>
+</body>
+</html>
