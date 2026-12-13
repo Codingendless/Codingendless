@@ -1,13 +1,15 @@
 import { randomStream } from "./random.js";
 
 const TAU = Math.PI * 2;
-const { sin, cos } = Math;
+const { sin, cos, PI } = Math;
 const steps = 960;
+const HALF = steps / 2;
+const QUARTER = steps / 4;
 
 function surface(width, height, scale = 1) {
   const canvas = document.createElement("canvas");
-  canvas.width = Math.round(width * scale);
-  canvas.height = Math.round(height * scale);
+  canvas.width = Math.max(1, Math.round(width * scale));
+  canvas.height = Math.max(1, Math.round(height * scale));
   const ctx = canvas.getContext("2d");
   ctx.scale(scale, scale);
   return ctx;
@@ -42,8 +44,9 @@ const star = makeStar("#ffb147", true);
 const ember = makeStar("#ffaa44", false);
 const frost = makeStar("#79e8ff", false);
 
-// Sample one tilted elliptical orbit. Each strand follows the local normal
-// so the ribbon can twist and narrow without crossing through the portrait.
+// Sample one tilted elliptical orbit.
+// cos(t) >= 0 is the upper/back arc (behind portrait frame).
+// cos(t) < 0  is the lower/front arc (wraps in front of portrait frame edges).
 function orbit(rx, ry, tilt, spread) {
   const points = [];
   for (let n = 0; n < steps; n++) {
@@ -53,116 +56,166 @@ function orbit(rx, ry, tilt, spread) {
     const dx = rx * cos(t);
     const dy = ry * sin(t) - tilt * cos(t);
     const width = spread * (.16 + .84 * sin(t * 3 + .45) ** 2) / Math.hypot(dx, dy);
-    points.push({ x, y, nx: -dy * width, ny: dx * width });
+    const front = -cos(t); // > 0 in front arc, <= 0 in back arc
+    points.push({ x, y, nx: -dy * width, ny: dx * width, front });
   }
   return points;
 }
 
-function trace(ctx, points, start, length, offset = 0) {
+function traceRange(ctx, points, start, length, offset = 0) {
   ctx.beginPath();
   for (let i = 0; i <= length; i++) {
-    const { x, y, nx, ny } = points[(start + i) % steps];
-    ctx.lineTo(x + nx * offset, y + ny * offset);
+    const { x, y, nx, ny } = points[(start + i + steps * 4) % steps];
+    if (i === 0) ctx.moveTo(x + nx * offset, y + ny * offset);
+    else ctx.lineTo(x + nx * offset, y + ny * offset);
   }
   ctx.stroke();
 }
 
-function braid(points, rx, ry, tilt, spread, scale, random) {
+function renderBraidHalf(points, rx, ry, tilt, spread, scale, random, isFront, frameHalf) {
   const width = (rx + spread * 3) * 2;
   const height = (ry + Math.abs(tilt) + spread * 3) * 2;
   const ctx = surface(width, height, scale);
   ctx.translate(width / 2, height / 2);
   ctx.globalCompositeOperation = "lighter";
+
   const gradient = ctx.createLinearGradient(0, -ry, 0, ry);
   gradient.addColorStop(0, "#ffc164");
   gradient.addColorStop(.42, "#ea8e34");
   gradient.addColorStop(.72, "#ffbd63");
   gradient.addColorStop(1, "#5fe7ff");
   ctx.strokeStyle = gradient;
-  for (const [thickness, opacity] of [[2.4, .025], [1.1, .04], [.42, .05], [.16, .09]]) {
+
+  // Back arc: n in [3*QUARTER - 10, steps + QUARTER + 10]
+  // Front arc: n in [QUARTER - 10, 3*QUARTER + 10]
+  const start = isFront ? QUARTER - 8 : 3 * QUARTER - 8;
+  const len = HALF + 16;
+
+  for (const [thickness, opacity] of [[2.4, .026], [1.1, .042], [.42, .055], [.16, .095]]) {
     ctx.lineWidth = Math.max(.5, spread * thickness);
     ctx.globalAlpha = opacity;
-    trace(ctx, points, 0, steps);
+    traceRange(ctx, points, start, len);
   }
   for (let i = 0; i < 33; i++) {
     const offset = sin(i * 2.4) * random();
     ctx.lineWidth = i ? random() * .7 + .18 : 1.25;
-    ctx.globalAlpha = i ? .055 + random() * .12 : .72;
-    trace(ctx, points, 0, steps, offset);
+    ctx.globalAlpha = i ? .055 + random() * .12 : .74;
+    traceRange(ctx, points, start, len, offset);
   }
-  // A halo of flecks gives the moving highlights a textured trail.
-  for (let i = 0; i < rx * 15; i++) {
-    const p = points[Math.floor(random() * steps)];
+
+  for (let i = 0; i < rx * 8; i++) {
+    const n = (start + Math.floor(random() * len) + steps) % steps;
+    const p = points[n];
     const offset = (random() - .5) * (random() + .18) * 3.3;
     const x = p.x + p.nx * offset + (random() - .5) * spread * .36;
     const y = p.y + p.ny * offset + (random() - .5) * spread * .36;
     const size = random() ** 3 * 1.25 + .34;
-    ctx.globalAlpha = random() * .8;
+    ctx.globalAlpha = random() * .82;
     ctx.fillStyle = y > ry * .76 ? "#aaf9ff" : "#ffcc83";
     ctx.fillRect(x, y, size, size);
   }
+
+  // On the front arc, gently attenuate the inner portrait core so the glowing ribbon
+  // sweeps visibly across the brass frame edges without ever occluding portrait faces/icons.
+  if (isFront && frameHalf > 0) {
+    ctx.globalCompositeOperation = "destination-out";
+    ctx.globalAlpha = 1;
+    const veil = ctx.createRadialGradient(0, 0, frameHalf * .38, 0, 0, frameHalf * 1.04);
+    veil.addColorStop(0, "rgba(0,0,0,0.72)");
+    veil.addColorStop(.72, "rgba(0,0,0,0.52)");
+    veil.addColorStop(.93, "rgba(0,0,0,0.12)");
+    veil.addColorStop(1, "rgba(0,0,0,0)");
+    ctx.fillStyle = veil;
+    ctx.fillRect(-frameHalf * 1.15, -frameHalf * 1.15, frameHalf * 2.3, frameHalf * 2.3);
+  }
+
   return ctx.canvas;
 }
 
 function drawStar(ctx, sprite, x, y, size, alpha) {
+  if (alpha <= 0.005 || size <= 0.5) return;
   ctx.globalAlpha = alpha;
   ctx.drawImage(sprite, x - size / 2, y - size / 2, size, size);
 }
 
-function makeRibbon(rx, ry, tilt, spread, scale, random) {
+function makeRibbon(rx, ry, tilt, spread, scale, random, frameHalf) {
   const points = orbit(rx, ry, tilt, spread);
-  const image = braid(points, rx, ry, tilt, spread, scale, random);
-  const w = image.width / scale;
-  const h = image.height / scale;
-  const motes = Array.from({ length: Math.round(rx * .65) }, () => ({
-    phase: random(), speed: .015 + random() * .035, offset: (random() - .5) * 3.3,
+  const backImg = renderBraidHalf(points, rx, ry, tilt, spread, scale, random, false, frameHalf);
+  const frontImg = renderBraidHalf(points, rx, ry, tilt, spread, scale, random, true, frameHalf);
+  const w = backImg.width / scale;
+  const h = backImg.height / scale;
+
+  const motes = Array.from({ length: Math.round(rx * .7) }, () => ({
+    phase: random(),
+    speed: .015 + random() * .035,
+    offset: (random() - .5) * 3.3,
     size: 3 + random() ** 2 * 13
   }));
 
-  return (ctx, time) => {
+  function centerVeil(x, y) {
+    if (!frameHalf) return 1;
+    const r = Math.hypot(x, y) / frameHalf;
+    if (r >= 1.04) return 1;
+    if (r <= 0.55) return 0.32;
+    return 0.32 + 0.68 * ((r - 0.55) / 0.49);
+  }
+
+  function drawLayer(ctx, time, isFront) {
     ctx.save();
     ctx.globalCompositeOperation = "lighter";
-    ctx.drawImage(image, -w / 2, -h / 2, w, h);
-    // Slowly twist the strands within the fixed envelope of the ribbon.
+    ctx.drawImage(isFront ? frontImg : backImg, -w / 2, -h / 2, w, h);
+
+    // Slowly breathing braided filaments within each half
     ctx.lineWidth = .8;
-    ctx.strokeStyle = "#ffe3a153";
+    ctx.strokeStyle = isFront ? "#ffe8b446" : "#ffe3a153";
+    const start = isFront ? QUARTER : 3 * QUARTER;
     for (const offset of [-1, -.45, .8]) {
-      trace(ctx, points, 0, steps, offset * sin(time * .58 + offset));
+      traceRange(ctx, points, start, HALF, offset * sin(time * .58 + offset));
     }
+
     for (const mote of motes) {
       const step = (mote.phase + time * mote.speed) % 1 * steps;
       const index = Math.floor(step);
       const p = points[index];
+      const belongsFront = p.front > 0;
+      if (belongsFront !== isFront) continue;
       const q = points[(index + 1) % steps];
-      const alpha = .45 + .45 * sin(6 * mote.phase + time * mote.speed * 84);
+      let alpha = .45 + .45 * sin(6 * mote.phase + time * mote.speed * 84);
       const offset = mote.offset + .15 * cos(time + mote.phase * 9);
       const x = p.x + (q.x - p.x) * (step - index) + p.nx * offset;
       const y = p.y + (q.y - p.y) * (step - index) + p.ny * offset;
+      if (isFront) alpha *= centerVeil(x, y);
       drawStar(ctx, p.y > ry * .76 ? frost : ember, x, y, mote.size, alpha);
     }
-    // Twin glints, half a lap apart, with tapered tails.
+
+    // Twin comets, half a lap apart: seamlessly cross from behind to in front of the gilded frame!
     for (const phase of [.19, .69]) {
       const head = ((phase + time / 15) % 1) * steps;
       const n = Math.floor(head);
-      for (let i = 0; i < 12; i++) {
-        ctx.lineWidth = 1.8 - i * .12;
-        ctx.strokeStyle = "#ffdf91";
-        ctx.globalAlpha = .95 * (1 - i / 12) ** 2;
-        trace(ctx, points, n + steps - 6 * (i + 1), 6);
-      }
       const a = points[n];
+      const belongsFront = a.front > 0;
+      if (belongsFront !== isFront) continue;
       const b = points[(n + 1) % steps];
       const x = a.x + (b.x - a.x) * (head - n);
       const y = a.y + (b.y - a.y) * (head - n);
-      drawStar(ctx, ember, x, y, spread * 4, .82);
-      drawStar(ctx, star, x, y, Math.min(49, spread * 1.85), 1);
+      const veil = isFront ? (0.45 + 0.55 * centerVeil(x, y)) : 1;
+
+      for (let i = 0; i < 14; i++) {
+        ctx.lineWidth = 1.9 - i * .115;
+        ctx.strokeStyle = a.y > ry * .68 ? "#9bf3ff" : "#ffdf91";
+        ctx.globalAlpha = .95 * veil * (1 - i / 14) ** 2;
+        traceRange(ctx, points, n + steps - 6 * (i + 1), 6);
+      }
+      drawStar(ctx, ember, x, y, spread * 4.2, .85 * veil);
+      drawStar(ctx, star, x, y, Math.min(54, spread * 2), veil);
     }
+
     ctx.restore();
-  };
+  }
+
+  return { points, drawLayer };
 }
 
-// Draw the spiral only at resize. The stars rotate at different speeds over
-// this texture, so the galaxy keeps its depth without repainting every speck.
 function makeGalaxy(side, scale, random) {
   const radius = side * .46;
   const cloud = surface(side, side, scale);
@@ -213,8 +266,12 @@ function makeGalaxy(side, scale, random) {
 
   const stars = Array.from({ length: 155 }, (_, index) => {
     const r = .1 + random() * .86;
-    return { r, angle: twist(r) + index % 3 * TAU / 3 + random() - .5,
-      size: 3 + random() ** 4 * 16, speed: .04 + .085 * (1 - r) };
+    return {
+      r,
+      angle: twist(r) + index % 3 * TAU / 3 + random() - .5,
+      size: 3 + random() ** 4 * 16,
+      speed: .04 + .085 * (1 - r)
+    };
   });
   return (ctx, time) => {
     ctx.save();
@@ -236,98 +293,585 @@ function makeGalaxy(side, scale, random) {
   };
 }
 
-export function createSky(canvas, wall, count) {
+export function createSky(canvas, frontCanvas, wall, count, options = {}) {
   const ctx = canvas.getContext("2d");
-  // Let the galaxy recede behind the first few products.
-  const inner = count < 20 ? document.createElement("canvas") : null;
-  if (inner) {
-    inner.style.opacity = 1 - count / 20;
-    document.querySelector(".mist").append(inner);
+  const frontCtx = frontCanvas?.getContext("2d");
+  const frameEl = options.frame;
+  const landscapeEl = options.landscape;
+  const sheenEl = options.sheen;
+  const lanternEl = options.lantern;
+  const finePointer = matchMedia("(hover: hover) and (pointer: fine)");
+
+  // Keep a living starfield & shockwave canvas inside .mist even after count >= 20
+  const inner = document.createElement("canvas");
+  inner.className = "mist-canvas";
+  document.querySelector(".mist").append(inner);
+  const innerCtx = inner.getContext("2d");
+  const galaxyOpacity = count < 20 ? 1 - count / 20 : 0;
+
+  let width = 0, height = 0, center = 0, side = 0;
+  let wallLeft = 0, wallTop = 0;
+  let ribbon = null, core = null;
+  let dust = [];
+  let mistStars = [];
+
+  // Interactive particles, meteors, waves, and constellation tether
+  const sparks = [];
+  const meteors = [];
+  const waves = [];
+  const MAX_SPARKS = 240;
+
+  // Spring-damped parallax & pointer state
+  let dx = 0, dy = 0, vx = 0, vy = 0;
+  let targetX = 0, targetY = 0;
+  let pointerClientX = -999, pointerClientY = -999;
+  let pointerPrevX = -999, pointerPrevY = -999;
+  let pointerVelX = 0, pointerVelY = 0;
+  let pointerInWall = false;
+  let wallLocalX = 0.5, wallLocalY = 0.5;
+  let smoothWallX = 0.5, smoothWallY = 0.5;
+  let lanternOpacity = 0;
+
+  // Tether state (hovered tile -> preview card pointer tip)
+  const tether = {
+    active: false,
+    alpha: 0,
+    x1: 0, y1: 0, tx1: 0, ty1: 0,
+    x2: 0, y2: 0, tx2: 0, ty2: 0
+  };
+
+  let frameId = 0, lastTime = 0, elapsed = 0;
+  let running = false;
+  let reducedMotion = false;
+
+  function syncWallMetrics() {
+    const bounds = wall.getBoundingClientRect();
+    side = bounds.width;
+    wallLeft = bounds.left;
+    wallTop = bounds.top;
+    center = bounds.top + scrollY + side / 2;
   }
-  const innerCtx = inner?.getContext("2d");
-  let width, height, center, side, ribbon, core, dust;
-  let dx = 0, dy = 0, targetX = 0, targetY = 0;
-  let frame, lastTime, elapsed = 0;
 
   function resize() {
     const random = randomStream(7829);
-    const scale = Math.min(window.devicePixelRatio, 2, 2400 / innerWidth);
+    const scale = Math.min(window.devicePixelRatio || 1, 2, 2400 / Math.max(1, innerWidth));
     width = canvas.clientWidth;
     height = canvas.clientHeight;
+    if (!width || !height) return;
+
     canvas.width = Math.round(width * scale);
     canvas.height = Math.round(height * scale);
-    ctx.scale(scale, scale);
-    const bounds = wall.getBoundingClientRect();
-    side = bounds.width;
-    center = bounds.top + scrollY + side / 2;
-    // Keep the orbit clear of the caption and controls on narrow screens.
+    ctx.setTransform(scale, 0, 0, scale, 0, 0);
+
+    if (frontCanvas && frontCtx) {
+      frontCanvas.width = Math.round(width * scale);
+      frontCanvas.height = Math.round(height * scale);
+      frontCtx.setTransform(scale, 0, 0, scale, 0, 0);
+    }
+
+    syncWallMetrics();
     const narrow = side > width * .63;
     const rx = width * (narrow ? .56 : .45);
     const ry = narrow ? side / 2 + 15 : Math.min(height * .19, width * .145);
-    ribbon = makeRibbon(rx, ry, ry * (narrow ? .1 : .42), Math.min(34, width * .022), scale, random);
-    if (inner) {
+    ribbon = makeRibbon(
+      rx, ry,
+      ry * (narrow ? .1 : .42),
+      Math.min(34, width * .022),
+      scale, random,
+      narrow ? 0 : side * .5
+    );
+
+    if (side > 0) {
       inner.width = inner.height = Math.round(side * scale);
-      innerCtx.scale(scale, scale);
-      innerCtx.translate(side / 2, side / 2);
-      core = makeGalaxy(side, scale, random);
+      innerCtx.setTransform(scale, 0, 0, scale, 0, 0);
+      core = galaxyOpacity > 0 ? makeGalaxy(side, scale, random) : null;
+      mistStars = Array.from({ length: 95 }, () => ({
+        x: random() * side,
+        y: random() * side,
+        size: 1.4 + random() ** 3 * 5.2,
+        speed: .12 + random() * .35,
+        phase: random() * TAU,
+        cool: random() > .62
+      }));
     }
-    dust = Array.from({ length: Math.min(300, Math.floor(width * height / 4700)) }, () => ({
-      x: random() * width, y: random() * height, speed: 1 + random() * 5,
-      radius: random() ** 5 * 18 + 3, phase: random() * TAU
+
+    dust = Array.from({ length: Math.min(280, Math.floor(width * height / 4900)) }, () => ({
+      x: random() * width,
+      y: random() * height,
+      ox: 0, oy: 0,
+      vx: 0, vy: 0,
+      speed: 1 + random() * 5,
+      radius: random() ** 5 * 18 + 3,
+      phase: random() * TAU
     }));
-    draw();
+
+    draw(0);
   }
 
-  function draw() {
+  function spawnSparks(pageX, pageY, amount = 10, {
+    speedMin = 18,
+    speedMax = 95,
+    inheritVx = 0,
+    inheritVy = 0,
+    cyanChance = 0.25,
+    lifeMin = 0.45,
+    lifeMax = 1.05,
+    sizeMin = 3.5,
+    sizeMax = 10
+  } = {}) {
+    for (let i = 0; i < amount; i++) {
+      if (sparks.length >= MAX_SPARKS) sparks.shift();
+      const angle = Math.random() * TAU;
+      const spd = speedMin + Math.random() * (speedMax - speedMin);
+      sparks.push({
+        x: pageX,
+        y: pageY,
+        vx: cos(angle) * spd + inheritVx * 0.28,
+        vy: sin(angle) * spd + inheritVy * 0.28 - 10,
+        life: 0,
+        maxLife: lifeMin + Math.random() * (lifeMax - lifeMin),
+        size: sizeMin + Math.random() * (sizeMax - sizeMin),
+        sprite: Math.random() < cyanChance ? frost : Math.random() < 0.2 ? star : ember
+      });
+    }
+  }
+
+  function drawTether(fctx) {
+    if (tether.alpha <= 0.01) return;
+    const { x1, y1, x2, y2, alpha } = tether;
+    const midX = (x1 + x2) * 0.5;
+    const midY = (y1 + y2) * 0.5 - Math.min(34, Math.abs(x2 - x1) * 0.14);
+
+    fctx.save();
+    fctx.globalCompositeOperation = "lighter";
+
+    // Soft outer glow thread
+    const grad = fctx.createLinearGradient(x1, y1, x2, y2);
+    grad.addColorStop(0, "rgba(255, 226, 158, 0.92)");
+    grad.addColorStop(0.55, "rgba(248, 212, 152, 0.45)");
+    grad.addColorStop(1, "rgba(130, 232, 255, 0.78)");
+
+    fctx.strokeStyle = grad;
+    fctx.lineWidth = 3.2;
+    fctx.globalAlpha = alpha * 0.22;
+    fctx.beginPath();
+    fctx.moveTo(x1, y1);
+    fctx.quadraticCurveTo(midX, midY, x2, y2);
+    fctx.stroke();
+
+    // Crisp inner golden filament
+    fctx.lineWidth = 1.1;
+    fctx.globalAlpha = alpha * 0.78;
+    fctx.beginPath();
+    fctx.moveTo(x1, y1);
+    fctx.quadraticCurveTo(midX, midY, x2, y2);
+    fctx.stroke();
+
+    // Traveling light pearl along the Bezier thread
+    const u = (elapsed * 0.95) % 1;
+    const inv = 1 - u;
+    const px = inv * inv * x1 + 2 * inv * u * midX + u * u * x2;
+    const py = inv * inv * y1 + 2 * inv * u * midY + u * u * y2;
+    drawStar(fctx, star, px, py, 16, alpha * 0.9);
+    drawStar(fctx, ember, x1, y1, 14, alpha * 0.8);
+    drawStar(fctx, frost, x2, y2, 12, alpha * 0.72);
+
+    fctx.restore();
+  }
+
+  function updateAndDrawMeteors(fctx, dt) {
+    if (!meteors.length) return;
+    fctx.save();
+    fctx.globalCompositeOperation = "lighter";
+    for (let i = meteors.length - 1; i >= 0; i--) {
+      const m = meteors[i];
+      m.age += dt * 1000;
+      if (m.age < m.delay) continue;
+
+      const tRaw = Math.min(1, (m.age - m.delay) / m.duration);
+      // Fast confident ease-out arrival
+      const t = 1 - (1 - tRaw) ** 3;
+      const inv = 1 - t;
+      const x = inv * inv * m.sx + 2 * inv * t * m.cx + t * t * m.tx;
+      const y = inv * inv * m.sy + 2 * inv * t * m.cy + t * t * m.ty;
+
+      // Draw tapered glowing comet tail using previous sample points along the curve
+      const tailSegments = 8;
+      for (let s = 0; s < tailSegments; s++) {
+        const ts0 = Math.max(0, tRaw - s * 0.036);
+        const ts1 = Math.max(0, tRaw - (s + 1) * 0.036);
+        const e0 = 1 - (1 - ts0) ** 3;
+        const e1 = 1 - (1 - ts1) ** 3;
+        const x0 = (1 - e0) ** 2 * m.sx + 2 * (1 - e0) * e0 * m.cx + e0 * e0 * m.tx;
+        const y0 = (1 - e0) ** 2 * m.sy + 2 * (1 - e0) * e0 * m.cy + e0 * e0 * m.ty;
+        const x1 = (1 - e1) ** 2 * m.sx + 2 * (1 - e1) * e1 * m.cx + e1 * e1 * m.tx;
+        const y1 = (1 - e1) ** 2 * m.sy + 2 * (1 - e1) * e1 * m.cy + e1 * e1 * m.ty;
+
+        fctx.strokeStyle = s < 3 ? "#fff4c6" : "#ffbc58";
+        fctx.lineWidth = (1 - s / tailSegments) * 2.4;
+        fctx.globalAlpha = (1 - s / tailSegments) ** 1.8 * (1 - tRaw * 0.25);
+        fctx.beginPath();
+        fctx.moveTo(x0, y0);
+        fctx.lineTo(x1, y1);
+        fctx.stroke();
+      }
+
+      drawStar(fctx, ember, x, y, 22, 0.9);
+      drawStar(fctx, star, x, y, 26, 1);
+
+      if (tRaw >= 1) {
+        spawnSparks(m.tx, m.ty, 10, {
+          speedMin: 24,
+          speedMax: 85,
+          cyanChance: 0.18,
+          lifeMin: 0.35,
+          lifeMax: 0.78,
+          sizeMin: 4,
+          sizeMax: 11
+        });
+        if (m.onHit) m.onHit();
+        meteors.splice(i, 1);
+      }
+    }
+    fctx.restore();
+  }
+
+  function updateAndDrawSparks(fctx, dt) {
+    if (!sparks.length) return;
+    fctx.save();
+    fctx.globalCompositeOperation = "lighter";
+    const drag = Math.exp(-dt * 2.8);
+    for (let i = sparks.length - 1; i >= 0; i--) {
+      const p = sparks[i];
+      p.life += dt;
+      if (p.life >= p.maxLife) {
+        sparks.splice(i, 1);
+        continue;
+      }
+      p.vx *= drag;
+      p.vy = p.vy * drag - 14 * dt;
+      p.x += p.vx * dt;
+      p.y += p.vy * dt;
+      const prog = p.life / p.maxLife;
+      const alpha = prog < 0.15 ? prog / 0.15 : (1 - prog) ** 1.5;
+      const size = p.size * (1 - prog * 0.45);
+      drawStar(fctx, p.sprite, p.x, p.y, size, alpha * 0.9);
+    }
+    fctx.restore();
+  }
+
+  function updateAndDrawInner(dt) {
+    if (!side) return;
+    innerCtx.clearRect(0, 0, side, side);
+
+    // Optional early-stage spiral galaxy (< 20 products)
+    if (core && galaxyOpacity > 0) {
+      innerCtx.save();
+      innerCtx.translate(side / 2, side / 2);
+      innerCtx.globalAlpha = galaxyOpacity;
+      core(innerCtx, elapsed);
+      innerCtx.restore();
+    }
+
+    // Subtle living starlight suspended inside the mist (illuminated by pointer lantern)
+    innerCtx.save();
+    innerCtx.globalCompositeOperation = "lighter";
+    const lx = smoothWallX * side;
+    const ly = smoothWallY * side;
+    const lanternRadius = side * 0.3;
+
+    for (const s of mistStars) {
+      const sx = (s.x + sin(elapsed * s.speed + s.phase) * 7 + side) % side;
+      const sy = (s.y - elapsed * s.speed * 5 % side + side) % side;
+      let alpha = 0.12 + 0.14 * sin(elapsed * (1.2 + s.speed) + s.phase);
+      let boost = 1;
+      if (lanternOpacity > 0.01) {
+        const dist = Math.hypot(sx - lx, sy - ly);
+        if (dist < lanternRadius) {
+          const proximity = (1 - dist / lanternRadius) ** 2 * lanternOpacity;
+          alpha += proximity * 0.62;
+          boost += proximity * 0.85;
+        }
+      }
+      drawStar(innerCtx, s.cool ? frost : ember, sx, sy, s.size * boost, Math.min(0.92, alpha));
+    }
+
+    // Overlapping physical shockwave rings inside the fog
+    for (let i = waves.length - 1; i >= 0; i--) {
+      const wv = waves[i];
+      wv.age += dt;
+      if (wv.age >= wv.duration) {
+        waves.splice(i, 1);
+        continue;
+      }
+      const p = wv.age / wv.duration;
+      const easeOut = 1 - (1 - p) ** 2.6;
+      const r = wv.minR + (wv.maxR - wv.minR) * easeOut;
+      const alpha = (1 - p) ** 1.8 * wv.strength;
+
+      innerCtx.strokeStyle = wv.cool ? "#89ecff" : "#ffdf99";
+      innerCtx.lineWidth = Math.max(0.8, (1 - p) * 2.6);
+      innerCtx.globalAlpha = alpha * 0.55;
+      innerCtx.beginPath();
+      innerCtx.arc(wv.x, wv.y, r, 0, TAU);
+      innerCtx.stroke();
+
+      // Secondary trailing harmonic ring
+      if (r > 18) {
+        innerCtx.strokeStyle = "#fff1c7";
+        innerCtx.lineWidth = Math.max(0.5, (1 - p) * 1.1);
+        innerCtx.globalAlpha = alpha * 0.32;
+        innerCtx.beginPath();
+        innerCtx.arc(wv.x, wv.y, r * 0.78, 0, TAU);
+        innerCtx.stroke();
+      }
+    }
+    innerCtx.restore();
+  }
+
+  function applyDepthParallax(dt) {
+    if (reducedMotion) return;
+    const fine = finePointer.matches;
+    if (landscapeEl) {
+      const bx = -dx * 14;
+      const by = -dy * 9;
+      landscapeEl.style.transform = `translate3d(${bx.toFixed(2)}px, ${by.toFixed(2)}px, 0) scale(1.045)`;
+    }
+    if (frameEl && fine) {
+      const rotY = dx * 2.8;
+      const rotX = -dy * 2.8;
+      frameEl.style.transform = `perspective(1200px) rotateX(${rotX.toFixed(3)}deg) rotateY(${rotY.toFixed(3)}deg)`;
+    }
+    if (sheenEl && fine) {
+      const sx = 50 + dx * 38;
+      const sy = 50 + dy * 38;
+      sheenEl.style.background = `radial-gradient(circle at ${sx.toFixed(1)}% ${sy.toFixed(1)}%, rgba(255, 232, 178, 0.22), rgba(255, 206, 122, 0.06) 24%, transparent 56%)`;
+    }
+    if (lanternEl) {
+      const easeL = 1 - Math.exp(-dt * 12);
+      const targetOp = pointerInWall && fine ? 1 : 0;
+      lanternOpacity += (targetOp - lanternOpacity) * easeL;
+      smoothWallX += (wallLocalX - smoothWallX) * easeL;
+      smoothWallY += (wallLocalY - smoothWallY) * easeL;
+      if (lanternOpacity > 0.005 && side > 0) {
+        lanternEl.style.opacity = lanternOpacity.toFixed(3);
+        lanternEl.style.transform = `translate3d(${(smoothWallX * side).toFixed(1)}px, ${(smoothWallY * side).toFixed(1)}px, 0)`;
+      } else {
+        lanternEl.style.opacity = "0";
+      }
+    }
+  }
+
+  function draw(dt) {
+    if (!width || !height || !ribbon) return;
+
+    // 1. Back sky canvas (rear orbital arc + interactive floating star dust)
     ctx.clearRect(0, 0, width, height);
     ctx.save();
     ctx.translate(width / 2 + dx * 9, center + dy * 7);
-    if (inner || side > width * .63) ctx.globalAlpha = .74;
-    ribbon(ctx, elapsed);
+    if (galaxyOpacity > 0 || side > width * .63) ctx.globalAlpha = .78;
+    ribbon.drawLayer(ctx, elapsed, false);
     ctx.restore();
+
+    const pPageX = pointerClientX;
+    const pPageY = pointerClientY + scrollY;
+    const dustDrag = Math.exp(-dt * 3.5);
+    const springBack = Math.exp(-dt * 1.4);
+
     for (const dot of dust) {
-      const x = dot.x + dx * dot.radius + 6 * sin(dot.phase + elapsed * .35);
-      const y = (dot.y - elapsed * dot.speed % height + height) % height + dy * dot.radius;
+      const baseX = dot.x + dx * dot.radius + 6 * sin(dot.phase + elapsed * .35);
+      const baseY = (dot.y - elapsed * dot.speed % height + height) % height + dy * dot.radius;
+
+      // Subtle fluid wake when cursor moves near ambient dust
+      if (pointerClientX > -500 && dt > 0) {
+        const ddx = (baseX + dot.ox) - pPageX;
+        const ddy = (baseY + dot.oy) - pPageY;
+        const distSq = ddx * ddx + ddy * ddy;
+        if (distSq < 19600 && distSq > 4) {
+          const dist = Math.sqrt(distSq);
+          const force = (1 - dist / 140) * 18 * dt;
+          dot.vx += (ddx / dist * force * 6 + pointerVelX * 0.015 * (1 - dist / 140));
+          dot.vy += (ddy / dist * force * 6 + pointerVelY * 0.015 * (1 - dist / 140));
+        }
+      }
+      dot.vx *= dustDrag;
+      dot.vy *= dustDrag;
+      dot.ox = (dot.ox + dot.vx * dt) * springBack;
+      dot.oy = (dot.oy + dot.vy * dt) * springBack;
+
+      const x = baseX + dot.ox;
+      const y = baseY + dot.oy;
       const edge = Math.abs(x - width / 2) - side / 2;
       const fade = Math.min(1, Math.max(.08, (edge + 20) / 90));
       drawStar(ctx, dot.radius > 18 ? star : ember, x, y, dot.radius,
         fade * (.5 + .45 * sin(elapsed * dot.speed * .35 + dot.phase)));
     }
     ctx.globalAlpha = 1;
-    if (core) {
-      innerCtx.clearRect(-side / 2, -side / 2, side, side);
-      core(innerCtx, elapsed);
+
+    // 2. Inner mist starlight & overlapping shockwave rings
+    updateAndDrawInner(dt);
+
+    // 3. Front canvas (3D front orbital wrap + reveal meteors + sparks + constellation tether)
+    if (frontCtx) {
+      frontCtx.clearRect(0, 0, width, height);
+      frontCtx.save();
+      frontCtx.translate(width / 2 + dx * 15, center + dy * 11);
+      if (side > width * .63) frontCtx.globalAlpha = .72;
+      ribbon.drawLayer(frontCtx, elapsed, true);
+      frontCtx.restore();
+
+      // Smoothly update tether interpolation & opacity
+      const tEase = 1 - Math.exp(-dt * 16);
+      tether.alpha += ((tether.active ? 1 : 0) - tether.alpha) * tEase;
+      tether.x1 += (tether.tx1 - tether.x1) * tEase;
+      tether.y1 += (tether.ty1 - tether.y1) * tEase;
+      tether.x2 += (tether.tx2 - tether.x2) * tEase;
+      tether.y2 += (tether.ty2 - tether.y2) * tEase;
+
+      drawTether(frontCtx);
+      updateAndDrawMeteors(frontCtx, dt);
+      updateAndDrawSparks(frontCtx, dt);
     }
+
+    // 4. Depth parallax on landscape, gilded frame, and cursor lantern
+    applyDepthParallax(dt);
   }
 
   function animate(now) {
-    const dt = Math.max(0, Math.min((now - lastTime) / 1000, .08));
+    const dt = Math.max(0, Math.min((now - lastTime) / 1000, .06));
     lastTime = now;
     elapsed += dt;
-    const ease = 1 - Math.exp(-dt * 3);
-    dx += (targetX - dx) * ease;
-    dy += (targetY - dy) * ease;
-    if (ribbon) draw();
-    frame = requestAnimationFrame(animate);
+
+    // Underdamped spring physics for parallax feels organic & tactile
+    const stiffness = 26;
+    const damping = 7.8;
+    vx += ((targetX - dx) * stiffness - vx * damping) * dt;
+    vy += ((targetY - dy) * stiffness - vy * damping) * dt;
+    dx += vx * dt;
+    dy += vy * dt;
+
+    pointerVelX *= Math.exp(-dt * 10);
+    pointerVelY *= Math.exp(-dt * 10);
+
+    draw(dt);
+    frameId = requestAnimationFrame(animate);
   }
 
   window.addEventListener("pointermove", event => {
-    // A pointer event can arrive before the first ResizeObserver callback.
     if (event.pointerType === "touch" || !width || !height) return;
     targetX = event.clientX / width * 2 - 1;
     targetY = event.clientY / height * 2 - 1;
+    if (pointerPrevX > -500) {
+      pointerVelX = Math.max(-900, Math.min(900, (event.clientX - pointerPrevX) * 28));
+      pointerVelY = Math.max(-900, Math.min(900, (event.clientY - pointerPrevY) * 28));
+    }
+    pointerPrevX = pointerClientX = event.clientX;
+    pointerPrevY = pointerClientY = event.clientY;
+
+    const bounds = wall.getBoundingClientRect();
+    wallLeft = bounds.left;
+    wallTop = bounds.top;
+    side = bounds.width;
+    const inside = event.clientX >= bounds.left && event.clientX <= bounds.right &&
+                   event.clientY >= bounds.top && event.clientY <= bounds.bottom;
+    pointerInWall = inside;
+    if (inside && side > 0) {
+      wallLocalX = (event.clientX - bounds.left) / side;
+      wallLocalY = (event.clientY - bounds.top) / side;
+    }
   }, { passive: true });
-  document.addEventListener("pointerleave", () => { targetX = targetY = 0; });
+
+  document.addEventListener("pointerleave", () => {
+    targetX = targetY = 0;
+    pointerInWall = false;
+    pointerClientX = pointerPrevX = -999;
+    pointerClientY = pointerPrevY = -999;
+  });
+
+  window.addEventListener("scroll", syncWallMetrics, { passive: true });
+
   const observer = new ResizeObserver(resize);
   observer.observe(canvas);
   observer.observe(wall);
+
   return {
-    setRunning(running) {
-      cancelAnimationFrame(frame);
+    setRunning(nextRunning) {
+      running = nextRunning;
+      cancelAnimationFrame(frameId);
       if (running) {
         lastTime = performance.now();
-        frame = requestAnimationFrame(animate);
+        frameId = requestAnimationFrame(animate);
       }
+    },
+    setReducedMotion(isReduced) {
+      reducedMotion = isReduced;
+      if (isReduced) {
+        if (frameEl) frameEl.style.transform = "";
+        if (landscapeEl) landscapeEl.style.transform = "";
+        if (lanternEl) lanternEl.style.opacity = "0";
+      }
+    },
+    triggerWave(localX, localY, { strength = 0.85, maxScale = 0.52, cool = false } = {}) {
+      if (!side) return;
+      waves.push({
+        x: localX * side,
+        y: localY * side,
+        minR: 6,
+        maxR: side * maxScale,
+        age: 0,
+        duration: 0.92,
+        strength,
+        cool
+      });
+      if (waves.length > 14) waves.shift();
+    },
+    emitSparks(clientX, clientY, amount = 8, opts = {}) {
+      if (!running || reducedMotion) return;
+      spawnSparks(clientX, clientY + scrollY, amount, opts);
+    },
+    launchMeteor(targetClientX, targetClientY, delayMs = 0, onHit) {
+      if (!running || reducedMotion || !width) {
+        if (onHit) setTimeout(onHit, delayMs);
+        return;
+      }
+      const tx = targetClientX;
+      const ty = targetClientY + scrollY;
+      // Pick an orbital launch point on the left/right wing so meteors arc gracefully into the frame
+      const fromRight = tx >= width * 0.5;
+      const sx = width * (fromRight ? 0.86 + Math.random() * 0.1 : 0.04 + Math.random() * 0.1);
+      const sy = center + (Math.random() - 0.5) * side * 0.72;
+      const cx = (sx + tx) * 0.5 + (fromRight ? 40 : -40);
+      const cy = Math.min(sy, ty) - 65 - Math.random() * 75;
+      meteors.push({
+        sx, sy, cx, cy, tx, ty,
+        age: 0,
+        delay: delayMs,
+        duration: 390,
+        onHit
+      });
+    },
+    clearMeteors() {
+      meteors.length = 0;
+    },
+    setTether(fromClientX, fromClientY, toClientX, toClientY, snap = false) {
+      const fx = fromClientX;
+      const fy = fromClientY + scrollY;
+      const tx = toClientX;
+      const ty = toClientY + scrollY;
+      tether.tx1 = fx;
+      tether.ty1 = fy;
+      tether.tx2 = tx;
+      tether.ty2 = ty;
+      if (snap || !tether.active) {
+        tether.x1 = fx;
+        tether.y1 = fy;
+        tether.x2 = tx;
+        tether.y2 = ty;
+      }
+      tether.active = true;
+    },
+    clearTether() {
+      tether.active = false;
     }
   };
 }

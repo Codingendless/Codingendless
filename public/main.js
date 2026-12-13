@@ -2,22 +2,34 @@ import { exampleLogo, products } from "./product-feed.js";
 import { GRID_SIZE, TOTAL_SLOTS, revealOrder } from "./reveal-order.js";
 import { shuffled } from "./random.js";
 import { createSky } from "./sky.js";
+import { createSound } from "./sound.js";
 
 const wall = document.querySelector("#wall");
+const frame = document.querySelector("#frame");
+const landscape = document.querySelector(".landscape");
+const sheen = document.querySelector(".frame-sheen");
+const lantern = document.querySelector(".lantern");
 const preview = document.querySelector("#preview");
+const previewInner = preview.querySelector(".preview-inner");
 const media = preview.querySelector(".preview-media");
 const progress = document.querySelector(".progress");
 const catalog = document.querySelector("#catalog");
 const detail = document.querySelector("#product-detail");
 const replay = document.querySelector("#replay");
 const artwork = document.querySelector("#artwork");
+const soundToggle = document.querySelector("#sound-toggle");
 const reduced = matchMedia("(prefers-reduced-motion: reduce)");
 const pointerPreview = matchMedia("(min-width: 701px) and (hover: hover) and (pointer: fine)");
 const keyboardPreview = matchMedia("(min-width: 701px)");
 
+const sound = createSound();
+
 let activeLink;
 let openTimer;
 let closeTimer;
+let swapTimer;
+let mediaClearTimer;
+let previewOpen = false;
 
 function httpUrl(value) {
   if (typeof value !== "string" || !value.trim()) return;
@@ -75,25 +87,35 @@ function showPreviewMedia(product, address) {
     previewMessage("首页截图待补充");
   } else {
     const destination = httpUrl(product.previewUrl) ?? address;
-    const frame = document.createElement("iframe");
-    frame.src = destination.href;
-    frame.title = product.name + "首页";
-    frame.tabIndex = -1;
-    frame.referrerPolicy = "no-referrer";
+    const frameEl = document.createElement("iframe");
+    frameEl.src = destination.href;
+    frameEl.title = product.name + "首页";
+    frameEl.tabIndex = -1;
+    frameEl.referrerPolicy = "no-referrer";
     if (destination.origin !== location.origin) {
-      frame.setAttribute("sandbox", "allow-scripts allow-same-origin");
+      frameEl.setAttribute("sandbox", "allow-scripts allow-same-origin");
     }
-    media.replaceChildren(frame);
+    media.replaceChildren(frameEl);
   }
 }
 
 function closePreview() {
   clearTimeout(openTimer);
   clearTimeout(closeTimer);
+  clearTimeout(swapTimer);
   activeLink?.classList.remove("is-active");
   activeLink = undefined;
-  preview.hidden = true;
-  media.replaceChildren();
+  if (previewOpen) {
+    previewOpen = false;
+    preview.dataset.open = "false";
+    preview.setAttribute("aria-hidden", "true");
+    previewInner.classList.remove("is-swapping");
+    sky.clearTether();
+    clearTimeout(mediaClearTimer);
+    mediaClearTimer = setTimeout(() => {
+      if (!previewOpen) media.replaceChildren();
+    }, 180);
+  }
 }
 
 function closeSoon() {
@@ -102,7 +124,7 @@ function closeSoon() {
   closeTimer = setTimeout(closePreview, 210);
 }
 
-function positionPreview() {
+function positionPreview(glide = false) {
   if (!activeLink) return;
 
   const viewportWidth = document.documentElement.clientWidth;
@@ -112,7 +134,7 @@ function positionPreview() {
     return;
   }
 
-  const gap = 16;
+  const gap = 18;
   const padding = 12;
   const portrait = wall.getBoundingClientRect();
   const railWidth = Math.min(portrait.left, viewportWidth - portrait.right) - padding - gap;
@@ -129,16 +151,29 @@ function positionPreview() {
     : link.right + width + gap > viewportWidth - padding;
   const anchor = hasRoomBesidePortrait ? portrait : link;
   const left = goLeft ? anchor.left - width - gap : anchor.right + gap;
+  const clampedLeft = Math.max(padding, Math.min(left, viewportWidth - width - padding));
   const top = Math.max(padding, Math.min(link.top - 11, innerHeight - height - padding));
+  const point = Math.max(12, Math.min(height - 18, (link.top + link.bottom) / 2 - top - 4));
 
+  preview.dataset.glide = glide ? "true" : "false";
   preview.classList.toggle("to-left", goLeft);
-  preview.style.left = Math.max(padding, Math.min(left, viewportWidth - width - padding)) + "px";
-  preview.style.top = top + "px";
-  preview.style.setProperty("--point",
-    Math.max(9, Math.min(height - 15, (link.top + link.bottom) / 2 - top - 4)) + "px");
+  preview.style.setProperty("--px", Math.round(clampedLeft) + "px");
+  preview.style.setProperty("--py", Math.round(top) + "px");
+  preview.style.setProperty("--point", Math.round(point) + "px");
 
-  const frame = media.querySelector("iframe");
-  if (frame) frame.style.transform = "scale(" + media.clientWidth / 720 + ")";
+  const frameEl = media.querySelector("iframe");
+  if (frameEl) frameEl.style.transform = "scale(" + media.clientWidth / 720 + ")";
+
+  // Draw a subtle golden constellation sightline from the hovered tile to the preview pointer tip
+  const fromX = (link.left + link.right) * 0.5;
+  const fromY = (link.top + link.bottom) * 0.5;
+  const toX = goLeft ? clampedLeft + width + 4 : clampedLeft - 4;
+  const toY = top + point + 4;
+  if (hasRoomBesidePortrait || Math.abs(toX - fromX) >= 30) {
+    sky.setTether(fromX, fromY, toX, toY, !glide);
+  } else {
+    sky.clearTether();
+  }
 }
 
 function platformName(product) {
@@ -148,10 +183,19 @@ function platformName(product) {
 function openPreview(link, product, address) {
   clearTimeout(openTimer);
   clearTimeout(closeTimer);
+  clearTimeout(mediaClearTimer);
   if (activeLink === link || detail.open || catalog.open) return;
+
+  const wasOpen = previewOpen;
   activeLink?.classList.remove("is-active");
   activeLink = link;
   activeLink.classList.add("is-active");
+
+  if (wasOpen && !reduced.matches) {
+    previewInner.classList.add("is-swapping");
+    clearTimeout(swapTimer);
+    swapTimer = setTimeout(() => previewInner.classList.remove("is-swapping"), 135);
+  }
 
   preview.classList.toggle("app", product.type === "app" && !product.landscape);
   preview.querySelector(".preview-title").textContent = product.name;
@@ -160,8 +204,15 @@ function openPreview(link, product, address) {
   preview.querySelector(".preview-platform").textContent = platformName(product);
   preview.querySelector(".preview-brand").replaceChildren(makeLogo(product));
   showPreviewMedia(product, address);
-  preview.hidden = false;
-  positionPreview();
+
+  positionPreview(wasOpen);
+  if (!wasOpen) {
+    // Force initial coordinate placement before opening transition so the card never flies in from (0,0)
+    void preview.offsetWidth;
+    previewOpen = true;
+    preview.dataset.open = "true";
+    preview.setAttribute("aria-hidden", "false");
+  }
 }
 
 function productLink(product, address) {
@@ -186,6 +237,7 @@ function productLink(product, address) {
     image.src = link.href;
     detail.classList.toggle("portrait", product.type === "app" && !product.landscape);
     detail.showModal();
+    sound.playUi("open");
     syncSky();
   });
   return link;
@@ -195,15 +247,28 @@ function makeLink(product, address) {
   const link = productLink(product, address);
   link.className = "slot lit";
   link.setAttribute("aria-label", product.name);
-  link.append(makeLogo(product));
+  const logo = makeLogo(product);
+  link.append(logo);
 
   link.addEventListener("pointerenter", event => {
     if (!pointerPreview.matches || event.pointerType === "touch") return;
     clearTimeout(closeTimer);
     clearTimeout(openTimer);
-    openTimer = setTimeout(() => openPreview(link, product, address), 145);
+    sound.playHover(Number(link.dataset.slot));
+    const delay = previewOpen ? 45 : 135;
+    openTimer = setTimeout(() => openPreview(link, product, address), delay);
   });
+  link.addEventListener("pointermove", event => {
+    if (!pointerPreview.matches || event.pointerType === "touch" || reduced.matches) return;
+    const rect = link.getBoundingClientRect();
+    const nx = (event.clientX - rect.left) / rect.width - 0.5;
+    const ny = (event.clientY - rect.top) / rect.height - 0.5;
+    logo.style.setProperty("--tx", (nx * 5.5).toFixed(2) + "px");
+    logo.style.setProperty("--ty", (ny * 5.5).toFixed(2) + "px");
+  }, { passive: true });
   link.addEventListener("pointerleave", () => {
+    logo.style.removeProperty("--tx");
+    logo.style.removeProperty("--ty");
     if (pointerPreview.matches && !link.matches(":focus-visible")) closeSoon();
   });
   link.addEventListener("focus", () => {
@@ -240,16 +305,20 @@ function setFogEdges(tile, column, row) {
   if (!right && !bottom && isFog(column + 1, row + 1)) tile.classList.add("fog-bottom-right");
 }
 
+const unlitTiles = [];
 const tiles = document.createDocumentFragment();
 for (let slot = 0; slot < TOTAL_SLOTS; slot++) {
   const assignment = assigned.get(slot);
+  const column = slot % GRID_SIZE;
+  const row = Math.floor(slot / GRID_SIZE);
+  const distFromCenter = Math.hypot(column - 4.5, row - 4.5);
+
   if (assignment) {
     const tile = makeLink(assignment.product, assignment.address);
-    const column = slot % GRID_SIZE;
-    const row = Math.floor(slot / GRID_SIZE);
     tile.dataset.slot = slot;
     tile.style.setProperty("--image-x", column / (GRID_SIZE - 1) * 100 + "%");
     tile.style.setProperty("--image-y", row / (GRID_SIZE - 1) * 100 + "%");
+    tile.querySelector(".mark").style.setProperty("--radial-delay", Math.round(distFromCenter * 24) + "ms");
     // Keep the eyes and smile visible even with all product marks on.
     if (column >= 6) tile.classList.add("mark-right");
     if (row < 4) tile.classList.add("mark-top");
@@ -260,6 +329,7 @@ for (let slot = 0; slot < TOTAL_SLOTS; slot++) {
     const tile = document.createElement("div");
     tile.className = "slot";
     tile.setAttribute("aria-hidden", "true");
+    unlitTiles.push({ el: tile, col: column + 0.5, row: row + 0.5, hot: false });
     tiles.append(tile);
   }
 }
@@ -268,56 +338,108 @@ wall.append(tiles);
 progress.setAttribute("aria-valuenow", assigned.size);
 const counter = progress.querySelector("b");
 const filled = [...assigned.keys()].map(slot => wall.children[slot]);
-const sky = createSky(document.querySelector(".sky"), wall, assigned.size);
+const sky = createSky(
+  document.querySelector(".sky"),
+  document.querySelector(".sky-front"),
+  wall,
+  assigned.size,
+  { frame, landscape, sheen, lantern }
+);
 const root = document.documentElement;
 let playing;
 let countFrame;
 let entrance = [];
-let ripple = [];
+const activeRipples = new Set();
 
-function showCount(count) {
-  if (counter.textContent === String(count)) return;
-  counter.textContent = count;
-  progress.style.setProperty("--completion", count / TOTAL_SLOTS * 100 + "%");
+function showProgress(count, ratio = count / TOTAL_SLOTS) {
+  const text = String(count);
+  if (counter.textContent !== text) counter.textContent = text;
+  progress.style.setProperty("--progress", String(Math.max(0, Math.min(1, ratio))));
 }
 
 function finishReveal() {
   cancelAnimationFrame(countFrame);
+  sky.clearMeteors();
   for (const animation of entrance) animation.cancel();
   entrance = [];
-  showCount(assigned.size);
+  progress.classList.remove("is-complete");
+  showProgress(assigned.size);
 }
 
-// Randomize the animation independently of product placement and catalog order.
+// Choreographed reveal: orbital meteors arc in and ignite each portrait slice on impact.
 function reveal(replaying = false) {
   finishReveal();
   if (!playing || !filled.length) return;
 
-  const duration = Math.min(replaying ? 3200 : 1000, filled.length * (replaying ? 90 : 36));
-  for (const [index, tile] of shuffled(filled).entries()) {
-    const delay = index / filled.length * duration;
+  const bounds = wall.getBoundingClientRect();
+  const cellSize = bounds.width / GRID_SIZE;
+  const staggerSpan = Math.min(replaying ? 2500 : 820, filled.length * (replaying ? 84 : 32));
+  const meteorFlight = 370;
+  const order = shuffled(filled);
+
+  for (const [index, tile] of order.entries()) {
+    const launchDelay = index / filled.length * staggerSpan;
+    const hitDelay = launchDelay + (replaying || bounds.width > 0 ? meteorFlight : 0);
+    const slot = Number(tile.dataset.slot);
+    const cx = bounds.left + (slot % GRID_SIZE + 0.5) * cellSize;
+    const cy = bounds.top + (Math.floor(slot / GRID_SIZE) + 0.5) * cellSize;
+
+    if (bounds.width > 0) {
+      sky.launchMeteor(cx, cy, launchDelay, () => {
+        sound.playIgnite(index, order.length);
+      });
+    }
+
     entrance.push(tile.animate([
-      { opacity: 0, transform: "translateY(8%) scale(.83)" },
+      { opacity: 0, transform: "translateY(7%) scale(.84)" },
       { opacity: 1, transform: "translateY(0) scale(1)" }
     ], {
-      pseudoElement: "::before", delay, duration: 490,
-      easing: "cubic-bezier(.23, 1, .32, 1)", fill: "backwards"
+      pseudoElement: "::before",
+      delay: hitDelay,
+      duration: 500,
+      easing: "cubic-bezier(.23, 1, .32, 1)",
+      fill: "backwards"
     }));
     entrance.push(tile.querySelector(".mark").animate([
-      { scale: ".6", opacity: 0 }, { scale: "1.12", opacity: 1, offset: .6 }, { scale: "1" }
-    ], { delay: delay + 95, duration: 440, easing: "ease-out", fill: "backwards" }));
-    if (replaying) {
-      entrance.push(tile.animate([{ opacity: 1 }, { opacity: 0 }], {
-        pseudoElement: "::after", delay, duration: 680, easing: "ease-out"
-      }));
-    }
+      { scale: ".62", opacity: 0 },
+      { scale: "1.14", opacity: 1, offset: .58 },
+      { scale: "1", opacity: 1 }
+    ], {
+      delay: hitDelay + 85,
+      duration: 440,
+      easing: "cubic-bezier(.23, 1, .32, 1)",
+      fill: "backwards"
+    }));
+    entrance.push(tile.animate([
+      { opacity: 0 },
+      { opacity: 1, offset: .18 },
+      { opacity: 0 }
+    ], {
+      pseudoElement: "::after",
+      delay: hitDelay,
+      duration: replaying ? 760 : 540,
+      easing: "ease-out"
+    }));
   }
-  const start = performance.now();
-  showCount(0);
+
+  const start = performance.now() + meteorFlight * 0.85;
+  const totalDuration = Math.max(250, staggerSpan + 160);
+  showProgress(0, 0);
+
   function count(now) {
-    const visible = Math.min(1, Math.max(0, (now - start) / duration));
-    showCount(Math.round(visible * filled.length));
-    if (visible < 1) countFrame = requestAnimationFrame(count);
+    const raw = Math.min(1, Math.max(0, (now - start) / totalDuration));
+    const eased = 1 - (1 - raw) ** 1.45;
+    const exact = eased * filled.length;
+    showProgress(Math.round(exact), exact / TOTAL_SLOTS);
+    if (raw < 1) {
+      countFrame = requestAnimationFrame(count);
+    } else {
+      showProgress(assigned.size);
+      progress.classList.remove("is-complete");
+      void progress.offsetWidth;
+      progress.classList.add("is-complete");
+      if (replaying) sound.playComplete();
+    }
   }
   countFrame = requestAnimationFrame(count);
 }
@@ -329,11 +451,13 @@ function syncSky() {
 function setPlaying(enabled) {
   playing = enabled;
   root.classList.toggle("paused", !playing);
+  sky.setReducedMotion(!playing);
   replay.hidden = !playing || !assigned.size;
   if (!playing) {
     root.classList.remove("arriving");
     finishReveal();
-    for (const wave of ripple) wave.cancel();
+    for (const wave of activeRipples) wave.cancel();
+    activeRipples.clear();
   }
   syncSky();
 }
@@ -346,43 +470,205 @@ function setArtwork(show) {
   artwork.querySelector("span").textContent = show ? "显示图标" : "隐藏图标";
 }
 
-// A tap sends a wave through the fog without revealing unreleased products.
+// --- Magnetic star-dots & drag-through-fog wave physics ---
+function clearMagneticDots() {
+  for (const item of unlitTiles) {
+    if (!item.hot) continue;
+    item.hot = false;
+    item.el.style.removeProperty("--mx");
+    item.el.style.removeProperty("--my");
+    item.el.style.removeProperty("--mrot");
+    item.el.style.removeProperty("--mscale");
+    item.el.style.removeProperty("--mglow");
+  }
+}
+
+function updateMagneticDots(clientX, clientY) {
+  if (!playing || root.classList.contains("art-only")) return;
+  const bounds = wall.getBoundingClientRect();
+  if (!bounds.width) return;
+  const gx = (clientX - bounds.left) / bounds.width * GRID_SIZE;
+  const gy = (clientY - bounds.top) / bounds.height * GRID_SIZE;
+  const radius = 2.35;
+
+  for (const item of unlitTiles) {
+    const dx = gx - item.col;
+    const dy = gy - item.row;
+    const dist = Math.hypot(dx, dy);
+    if (dist < radius) {
+      const p = (1 - dist / radius) ** 2;
+      item.hot = true;
+      item.el.style.setProperty("--mx", (dx * 3.6 * p).toFixed(2) + "px");
+      item.el.style.setProperty("--my", (dy * 3.6 * p).toFixed(2) + "px");
+      item.el.style.setProperty("--mrot", (p * 90).toFixed(1) + "deg");
+      item.el.style.setProperty("--mscale", (1 + p * 0.95).toFixed(2));
+      item.el.style.setProperty("--mglow", (p * 0.88).toFixed(2));
+    } else if (item.hot) {
+      item.hot = false;
+      item.el.style.removeProperty("--mx");
+      item.el.style.removeProperty("--my");
+      item.el.style.removeProperty("--mrot");
+      item.el.style.removeProperty("--mscale");
+      item.el.style.removeProperty("--mglow");
+    }
+  }
+}
+
+function pulseCell(tile, delay = 0, peak = 1) {
+  const anim = tile.animate([
+    { opacity: 0, transform: "scale(.62)" },
+    { opacity: peak, transform: "scale(1.04)", offset: .26 },
+    { opacity: 0, transform: "scale(.84)" }
+  ], { pseudoElement: "::after", duration: 640, delay });
+  activeRipples.add(anim);
+  anim.addEventListener("finish", () => activeRipples.delete(anim), { once: true });
+  anim.addEventListener("cancel", () => activeRipples.delete(anim), { once: true });
+}
+
+function triggerFogRipple(clientX, clientY, subtle = false) {
+  const bounds = wall.getBoundingClientRect();
+  if (!bounds.width) return;
+  const localX = (clientX - bounds.left) / bounds.width;
+  const localY = (clientY - bounds.top) / bounds.height;
+  const gx = localX * GRID_SIZE;
+  const gy = localY * GRID_SIZE;
+
+  sky.triggerWave(localX, localY, {
+    strength: subtle ? 0.48 : 0.9,
+    maxScale: subtle ? 0.3 : 0.58,
+    cool: subtle
+  });
+  sky.emitSparks(clientX, clientY, subtle ? 4 : 13, {
+    speedMin: subtle ? 16 : 26,
+    speedMax: subtle ? 62 : 108,
+    cyanChance: subtle ? 0.45 : 0.3
+  });
+  sound.playRipple(localX, localY, subtle);
+
+  if (subtle) {
+    // Only illuminate the immediate neighboring fog cells during drag to keep it crisp
+    for (const item of unlitTiles) {
+      const d = Math.hypot(item.col - gx, item.row - gy);
+      if (d < 2.2) pulseCell(item.el, d * 45, (1 - d / 2.2) * 0.72);
+    }
+    return;
+  }
+
+  // Cap overlapping full-grid waves cleanly without killing the previous wave's tail
+  if (activeRipples.size > 220) {
+    let dropped = 0;
+    for (const anim of activeRipples) {
+      anim.cancel();
+      if (++dropped > 80) break;
+    }
+  }
+  for (const item of unlitTiles) {
+    const d = Math.hypot(item.col - gx, item.row - gy);
+    pulseCell(item.el, d * 58, 1);
+  }
+}
+
+let draggingFog = false;
+let lastSparkX = 0;
+let lastSparkY = 0;
+let lastWaveX = 0;
+let lastWaveY = 0;
+
 wall.addEventListener("pointerdown", event => {
   if (!playing || !event.isPrimary || event.button !== 0 || event.target.closest("a")) return;
-  const bounds = wall.getBoundingClientRect();
-  const x = (event.clientX - bounds.left) / bounds.width * GRID_SIZE;
-  const y = (event.clientY - bounds.top) / bounds.height * GRID_SIZE;
-  for (const wave of ripple) wave.cancel();
-  ripple = [];
-  for (const [index, tile] of [...wall.children].entries()) {
-    if (assigned.has(index)) continue;
-    const d = Math.hypot(index % GRID_SIZE + .5 - x, Math.floor(index / GRID_SIZE) + .5 - y);
-    ripple.push(tile.animate([
-      { opacity: 0, transform: "scale(.65)" },
-      { opacity: 1, transform: "scale(1)", offset: .28 },
-      { opacity: 0, transform: "scale(.85)" }
-    ], { pseudoElement: "::after", duration: 680, delay: d * 65 }));
+  triggerFogRipple(event.clientX, event.clientY, false);
+  if (event.pointerType !== "touch") {
+    draggingFog = true;
+    lastSparkX = lastWaveX = event.clientX;
+    lastSparkY = lastWaveY = event.clientY;
+    try { wall.setPointerCapture(event.pointerId); } catch {}
   }
+});
+
+wall.addEventListener("pointermove", event => {
+  if (event.pointerType === "touch") return;
+  updateMagneticDots(event.clientX, event.clientY);
+  if (!draggingFog) return;
+
+  const sparkDist = Math.hypot(event.clientX - lastSparkX, event.clientY - lastSparkY);
+  if (sparkDist >= 22) {
+    sky.emitSparks(event.clientX, event.clientY, 3, {
+      speedMin: 10,
+      speedMax: 44,
+      inheritVx: (event.clientX - lastSparkX) * 5,
+      inheritVy: (event.clientY - lastSparkY) * 5,
+      cyanChance: 0.42,
+      lifeMin: 0.35,
+      lifeMax: 0.75,
+      sizeMin: 3,
+      sizeMax: 8
+    });
+    lastSparkX = event.clientX;
+    lastSparkY = event.clientY;
+  }
+
+  const waveDist = Math.hypot(event.clientX - lastWaveX, event.clientY - lastWaveY);
+  if (waveDist >= 76) {
+    triggerFogRipple(event.clientX, event.clientY, true);
+    lastWaveX = event.clientX;
+    lastWaveY = event.clientY;
+  }
+}, { passive: true });
+
+function stopFogDrag(event) {
+  if (!draggingFog) return;
+  draggingFog = false;
+  if (event && wall.hasPointerCapture?.(event.pointerId)) {
+    try { wall.releasePointerCapture(event.pointerId); } catch {}
+  }
+}
+
+wall.addEventListener("pointerup", stopFogDrag);
+wall.addEventListener("pointercancel", stopFogDrag);
+wall.addEventListener("pointerleave", () => {
+  clearMagneticDots();
+});
+
+// Sound toggle button
+soundToggle?.addEventListener("click", () => {
+  const on = sound.toggle();
+  soundToggle.setAttribute("aria-pressed", String(on));
+  soundToggle.setAttribute("aria-label", on ? "关闭星铃音效" : "开启星铃音效");
+  soundToggle.title = on ? "关闭星铃音效" : "开启星铃音效";
+  soundToggle.querySelector("use").setAttribute("href", on ? "#sound-on" : "#sound-off");
 });
 
 document.addEventListener("visibilitychange", syncSky);
 reduced.addEventListener("change", () => setPlaying(!reduced.matches));
 artwork.hidden = !assigned.size;
-artwork.addEventListener("click", () => setArtwork(!wall.inert));
+artwork.addEventListener("click", () => {
+  sound.playUi("tap");
+  setArtwork(!wall.inert);
+});
 replay.addEventListener("click", () => {
+  sound.playUi("tap");
+  replay.classList.remove("is-spinning");
+  void replay.offsetWidth;
+  replay.classList.add("is-spinning");
+  setTimeout(() => replay.classList.remove("is-spinning"), 520);
   setArtwork(false);
   reveal(true);
 });
+
 setPlaying(!reduced.matches);
 if (playing) root.classList.add("arriving");
 reveal();
 
 function populateCatalog() {
   const list = catalog.querySelector("ol");
+  const badge = catalog.querySelector(".catalog-count");
+  if (badge) badge.textContent = assigned.size + " / " + TOTAL_SLOTS;
   if (list.childElementCount) return;
   catalog.querySelector(".empty-catalog").hidden = assigned.size > 0;
+  let rowIndex = 0;
   for (const { product, address, position } of assigned.values()) {
     const item = document.createElement("li");
+    item.style.setProperty("--stagger", Math.min(rowIndex++, 8) * 18 + "ms");
     const link = productLink(product, address);
     link.dataset.number = String(position + 1).padStart(2, "0");
     const title = document.createElement("span");
@@ -406,11 +692,16 @@ document.querySelector("#catalog-open").addEventListener("click", () => {
   closePreview();
   populateCatalog();
   catalog.showModal();
+  sound.playUi("open");
   syncSky();
 });
+
 for (const dialog of [catalog, detail]) {
   dialog.querySelector("button").addEventListener("click", () => dialog.close());
-  dialog.addEventListener("close", syncSky);
+  dialog.addEventListener("close", () => {
+    sound.playUi("close");
+    syncSky();
+  });
   dialog.addEventListener("click", event => {
     if (event.target !== dialog) return;
     const bounds = dialog.getBoundingClientRect();
@@ -426,5 +717,5 @@ preview.addEventListener("pointerleave", () => {
 document.addEventListener("keydown", event => {
   if (event.key === "Escape") closePreview();
 });
-window.addEventListener("scroll", positionPreview, { passive: true });
-window.addEventListener("resize", positionPreview);
+window.addEventListener("scroll", () => positionPreview(false), { passive: true });
+window.addEventListener("resize", () => positionPreview(false));
