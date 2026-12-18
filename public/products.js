@@ -45,12 +45,13 @@ export const products = [
     "previewImage": "./assets/products/dasai-preview.webp"
   },
   {
-    "name": "烟花手札",
+    "name": "拾刻夜绘",
     "type": "app",
     "platform": "微信小程序",
     "url": "",
     "logo": "./assets/products/fireworks.png",
     "previewImage": "./assets/products/fireworks-preview.webp",
+    "miniProgramCode": "./assets/products/fireworks-miniprogram.jpg",
     "description": "在画板上写字或涂鸦，把画里的每一笔变成夜空里的烟花。"
   },
   {
@@ -182,5 +183,13 @@ export const products = [
     "logo": "./assets/products/zhanlu.png",
     "previewImage": "./assets/products/zhanlu-preview.webp",
     "landscape": true
+  },
+  {
+    "name": "TankTick",
+    "type": "web",
+    "url": "https://tanktick.xyz",
+    "logo": "./assets/products/tanktick.png",
+    "previewImage": "./assets/products/tanktick-preview.webp",
+    "description": "把战术告诉 AI，让它写代码指挥坦克对战，再看回放调整策略。"
   }
 ];

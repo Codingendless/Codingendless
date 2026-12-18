@@ -1,6 +1,26 @@
 import { createReadStream } from "node:fs";
 import { stat } from "node:fs/promises";
 import { extname, isAbsolute, join, relative, resolve, sep } from "node:path";
+import { pathToFileURL } from "node:url";
+import { fetchOpenGraph } from "./open-graph.mjs";
+import { createPreviewHandler } from "./preview-api.mjs";
+
+const preview = createPreviewHandler(url => fetchOpenGraph(url, { localProxy: true }));
+
+export async function serveSite(request, response, root, pathname) {
+  if (pathname !== "/api/preview") return serveStatic(request, response, root, pathname);
+
+  // The local editor can rebuild the catalog without restarting the preview server.
+  const file = join(root, "products.js");
+  try {
+    const { mtimeMs } = await stat(file);
+    const { products } = await import(pathToFileURL(file).href + "?revision=" + mtimeMs);
+    await preview(request, response, products);
+  } catch {
+    response.writeHead(503, { "Content-Type": "application/json", "Cache-Control": "no-store" });
+    response.end("{}");
+  }
+}
 
 const types = {
   ".css": "text/css; charset=utf-8",

@@ -6,7 +6,7 @@ import { join } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { promisify } from "node:util";
 import { TOTAL_SLOTS } from "../public/reveal-order.js";
-import { serveStatic } from "./serve-static.mjs";
+import { serveSite, serveStatic } from "./serve-static.mjs";
 
 const run = promisify(execFile);
 const workspace = fileURLToPath(new URL("../", import.meta.url));
@@ -16,7 +16,7 @@ const uploads = join(publicAssets, "products");
 const port = Number(process.argv[2] ?? 4175);
 const origin = "http://127.0.0.1:" + port;
 const host = new URL(origin).host;
-const imageLimit = { logo: 4 * 1024 ** 2, previewImage: 12 * 1024 ** 2 };
+const imageLimit = { logo: 4 * 1024 ** 2, previewImage: 12 * 1024 ** 2, miniProgramCode: 4 * 1024 ** 2 };
 let pendingUpdate = Promise.resolve();
 
 class RequestError extends Error {
@@ -59,9 +59,10 @@ async function readForm(request) {
   if (!contentType?.startsWith("multipart/form-data;")) {
     throw new RequestError(415, "请通过产品表单上传资料。");
   }
-  const limit = imageLimit.logo + imageLimit.previewImage + 65536;
+  const limit = imageLimit.logo + imageLimit.previewImage + imageLimit.miniProgramCode + 65536;
+  const tooLarge = "图片太大，Logo 和小程序码各限 4 MB，产品预览图上限 12 MB。";
   if (Number(request.headers["content-length"]) > limit) {
-    throw new RequestError(413, "图片太大，Logo 上限 4 MB，App 首页图上限 12 MB。");
+    throw new RequestError(413, tooLarge);
   }
   const chunks = [];
   let size = 0;
@@ -69,7 +70,7 @@ async function readForm(request) {
     size += chunk.length;
     if (size > limit) {
       request.resume();
-      throw new RequestError(413, "图片太大，Logo 上限 4 MB，App 首页图上限 12 MB。");
+      throw new RequestError(413, tooLarge);
     }
     chunks.push(chunk);
   }
@@ -141,6 +142,11 @@ async function readProduct(form, previous, created) {
   if (type === "app" || (!url && !product.retired) || form.get("previewImage")?.name) {
     product.previewImage = await saveImage(form, "previewImage", "产品预览图", product.previewImage, created);
   }
+  if (type === "web" || form.get("removeMiniProgramCode") === "on") {
+    delete product.miniProgramCode;
+  } else if (form.get("miniProgramCode")?.name) {
+    product.miniProgramCode = await saveImage(form, "miniProgramCode", "小程序码", product.miniProgramCode, created);
+  }
   return product;
 }
 
@@ -203,7 +209,7 @@ const server = createServer(async (request, response) => {
     } else if (pathname.startsWith("/media/")) {
       await serveStatic(request, response, publicAssets, pathname.slice("/media".length));
     } else {
-      await serveStatic(request, response, join(workspace, "dist"), pathname);
+      await serveSite(request, response, join(workspace, "dist"), pathname);
     }
     return;
   }

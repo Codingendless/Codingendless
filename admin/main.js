@@ -13,8 +13,11 @@ const save = document.querySelector("#save");
 const template = document.querySelector("#product-template");
 const logoInput = form.elements.logo;
 const screenshotInput = form.elements.previewImage;
+const codeInput = form.elements.miniProgramCode;
+const removeCode = form.elements.removeMiniProgramCode;
 const logoThumbnail = document.querySelector("#logo-thumbnail");
 const screenshotThumbnail = document.querySelector("#screenshot-thumbnail");
+const codeThumbnail = document.querySelector("#code-thumbnail");
 const previewUrls = new Map();
 
 let products = [];
@@ -88,6 +91,12 @@ function updateUploads() {
     ? "未选择新文件时保留当前预览图。" : "App 或未填链接时必传，最多 12 MB。";
   displayPhoto(logoInput, logoThumbnail, product?.logo);
   displayPhoto(screenshotInput, screenshotThumbnail, existingScreenshot);
+  const isApp = form.elements.type.value === "app";
+  document.querySelector("#code-upload").hidden = !isApp;
+  codeInput.disabled = !isApp;
+  removeCode.parentElement.hidden = !product?.miniProgramCode;
+  removeCode.disabled = !isApp || !product?.miniProgramCode;
+  displayPhoto(codeInput, codeThumbnail, removeCode.checked ? null : product?.miniProgramCode);
 }
 
 function openEditor(index, focus = false) {
@@ -208,6 +217,14 @@ async function mutate(path, method, body, feedback) {
 }
 
 for (const field of [logoInput, screenshotInput, form.elements.type]) field.addEventListener("change", updateUploads);
+codeInput.addEventListener("change", () => {
+  if (codeInput.files.length) removeCode.checked = false;
+  updateUploads();
+});
+removeCode.addEventListener("change", () => {
+  if (removeCode.checked) codeInput.value = "";
+  updateUploads();
+});
 form.elements.url.addEventListener("input", updateScreenshotRequirement);
 cancel.addEventListener("click", () => openEditor(undefined, true));
 quickAdd.addEventListener("click", () => openEditor(undefined, true));

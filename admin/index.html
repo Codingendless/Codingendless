@@ -73,6 +73,15 @@
                 <small id="app-info">PNG、JPG、WebP，最多 12 MB</small>
               </div>
             </div>
+            <div class="upload" id="code-upload" hidden>
+              <div class="upload-preview" id="code-thumbnail" aria-hidden="true"><span>＋</span></div>
+              <div class="upload-fields">
+                <label for="mini-program-code">微信小程序码（选填）</label>
+                <input id="mini-program-code" name="miniProgramCode" type="file" accept="image/png,image/jpeg,image/webp" aria-describedby="code-info">
+                <small id="code-info">显示在预览图右下角，最多 4 MB。</small>
+                <label hidden><input type="checkbox" name="removeMiniProgramCode"> 移除当前小程序码</label>
+              </div>
+            </div>
             <button class="primary-button" id="save" type="submit">保存并上架</button>
           </fieldset>
           <p id="form-status" class="status" role="status"></p>

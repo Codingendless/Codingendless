@@ -1,6 +1,6 @@
 # 百大计划 · 作品目录
 
-**23 / 100**　[返回 Codingendless](../README.md)
+**24 / 100**　[返回 Codingendless](../README.md)
 
 点击带链接的作品名打开网站或代码仓库，也可以直接看预览图。
 
@@ -40,6 +40,8 @@
 
 <p><img src="../public/assets/products/xhot.png" align="center" width="24" alt="">　<strong><a href="https://xhot.deeplorex.com">xHot</a></strong>　<a href="../public/assets/products/xhot-preview.webp">预览</a><br>从热点收集到选题、写稿、审稿和发布。</p>
 
+<p><img src="../public/assets/products/tanktick.png" align="center" width="24" alt="">　<strong><a href="https://tanktick.xyz">TankTick</a></strong>　<a href="../public/assets/products/tanktick-preview.webp">预览</a><br>把战术告诉 AI，让它写代码指挥坦克对战，再看回放调整策略。</p>
+
 ## 桌面应用
 
 <p><img src="../public/assets/products/chunjun.png" align="center" width="24" alt="">　<strong><a href="https://github.com/Deeplorex/Chunjun">纯钧 · Chunjun</a></strong>　<a href="../public/assets/products/chunjun-preview.webp">预览</a><br>在本地批量压缩、裁剪图片，转换图片格式。</p>
@@ -50,7 +52,7 @@
 
 ## 小程序与其他应用
 
-<p><img src="../public/assets/products/fireworks.png" align="center" width="24" alt="">　<strong>烟花手札</strong>　<a href="../public/assets/products/fireworks-preview.webp">预览</a><br>在画板上写字或涂鸦，把画里的每一笔变成夜空里的烟花。</p>
+<p><img src="../public/assets/products/fireworks.png" align="center" width="24" alt="">　<strong>拾刻夜绘</strong>　<a href="../public/assets/products/fireworks-preview.webp">预览</a>　<a href="../public/assets/products/fireworks-miniprogram.jpg">小程序码</a><br>在画板上写字或涂鸦，把画里的每一笔变成夜空里的烟花。</p>
 
 <p><img src="../public/assets/products/mewsip.png" align="center" width="24" alt="">　<strong>浅酌二两 · MewSip</strong>　<a href="../public/assets/products/mewsip-preview.webp">预览</a><br>从酒柜选一瓶喜欢的酒，在手机上倒一杯，记下今天的浅酌时光。</p>
 

@@ -181,12 +181,13 @@ function escape(text) {
 }
 
 function row(product) {
-  const { name, logo, url, previewImage } = product;
+  const { name, logo, url, previewImage, miniProgramCode } = product;
   const icon = `<img src="${escape(link(logo))}" align="center" width="24" alt="">`;
   const title = url ? `<a href="${escape(link(url))}">${escape(name)}</a>` : escape(name);
   const preview = previewImage ? `　<a href="${escape(link(previewImage))}">预览</a>` : "";
+  const code = miniProgramCode ? `　<a href="${escape(link(miniProgramCode))}">小程序码</a>` : "";
   const description = product.description || summary.get(name) || product.platform || (product.type === "web" ? "网页" : "应用");
-  return `<p>${icon}　<strong>${title}</strong>${preview}<br>${escape(description)}</p>`;
+  return `<p>${icon}　<strong>${title}</strong>${preview}${code}<br>${escape(description)}</p>`;
 }
 
 const sections = [

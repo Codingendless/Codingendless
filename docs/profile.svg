@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 340" width="1200" height="340" role="img" aria-labelledby="title desc">
   <title id="title">Codingendless · 百大计划</title>
-  <desc id="desc">星空下的十乘十方格中，已有 23 颗星亮起，每一颗代表一款产品。</desc>
+  <desc id="desc">星空下的十乘十方格中，已有 24 颗星亮起，每一颗代表一款产品。</desc>
   <style>
     .serif { font-family: Georgia, "Times New Roman", serif; fill: #fff0ce }
     @media (prefers-reduced-motion: no-preference) {
@@ -104,6 +104,7 @@
       <use href="#lit" x="36" y="108" style="animation-delay:-4.0s"/>
       <use href="#lit" x="204" y="180" style="animation-delay:-0.7s"/>
       <use href="#lit" x="60" y="84" style="animation-delay:-2.4s"/>
+      <use href="#lit" x="180" y="204" style="animation-delay:-4.1s"/>
     </g>
     <g transform="translate(77 87) scale(1.25)"><defs>
     <linearGradient id="gold" x1="14" y1="4" x2="38" y2="61" gradientUnits="userSpaceOnUse">
@@ -120,6 +121,6 @@
     <text x="91" y="218" font-size="32" letter-spacing="9" fill="#ebd9b5" font-family="STSong, SimSun, 'Noto Serif CJK SC', serif">百大计划</text>
     <path d="M280 206h58m24 0h58" stroke="#fdcc81" opacity=".72"/>
     <use href="#lit" transform="translate(350 206) scale(.9)"/>
-    <text class="serif" x="453" y="220" font-size="44">23<tspan fill="#a4b6bc" font-size="29"> / 100</tspan></text>
+    <text class="serif" x="453" y="220" font-size="44">24<tspan fill="#a4b6bc" font-size="29"> / 100</tspan></text>
   </g>
 </svg>

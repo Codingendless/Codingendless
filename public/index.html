@@ -25,6 +25,7 @@
       </symbol>
       <symbol id="close" viewBox="0 0 24 24"><path d="M5 5 19 19M19 5 5 19"/></symbol>
       <symbol id="arrow" viewBox="0 0 24 24"><path d="M5 19 19 5M6 5h13v13"/></symbol>
+      <symbol id="external" viewBox="0 0 24 24"><path d="M14 4h6v6m0-6L10 14M10 5H6a2 2 0 0 0-2 2v11a2 2 0 0 0 2 2h11a2 2 0 0 0 2-2v-4"/></symbol>
       <symbol id="sound-on" viewBox="0 0 24 24">
         <path d="M11 5 6 9H3v6h3l5 4V5Z"/>
         <path class="wave-1" d="M15.5 8.5a5 5 0 0 1 0 7"/>
@@ -108,11 +109,14 @@
     <div class="catalog-head">
       <span class="preview-brand"></span>
       <h2 id="detail-name"></h2>
+      <a class="preview-open" target="_blank" rel="noopener noreferrer" hidden>
+        <svg aria-hidden="true"><use href="#external"/></svg>
+      </a>
       <button type="button" class="icon-button" aria-label="关闭预览" autofocus>
         <svg aria-hidden="true"><use href="#close"/></svg>
       </button>
     </div>
-    <img alt="">
+    <div class="detail-media"></div>
     <p id="detail-description"></p>
   </dialog>
 
@@ -125,6 +129,9 @@
           <span class="preview-address"></span>
         </div>
         <span class="preview-platform"></span>
+        <a class="preview-open" target="_blank" rel="noopener noreferrer" tabindex="-1" hidden>
+          <svg aria-hidden="true"><use href="#external"/></svg>
+        </a>
       </div>
       <div class="preview-media"></div>
     </div>

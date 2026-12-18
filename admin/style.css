@@ -103,6 +103,7 @@ h2 { font-size: 18px; letter-spacing: .045em; }
 .editor { padding: 20px; }
 @media (min-width: 681px) and (min-height: 710px) {
   .editor { position: sticky; top: 16px; }
+  .editor:has(#code-upload:not([hidden])) { max-height: calc(100dvh - 32px); overflow-y: auto; }
 }
 .editor-head { display: flex; align-items: center; min-height: 34px; justify-content: space-between; gap: 10px; margin-bottom: 14px; }
 fieldset { padding: 0; margin: 0; border: 0; min-width: 0; display: grid; gap: 14px; }
@@ -124,7 +125,7 @@ fieldset { padding: 0; margin: 0; border: 0; min-width: 0; display: grid; gap: 1
 .upload-preview { width: 50px; height: 50px; border-radius: 6px; font-size: 19px; }
 .screenshot .upload-preview { height: 70px; }
 .upload-fields { min-width: 0; }
-.upload input {
+.upload input[type="file"] {
   display: block;
   width: 100%;
   margin-block: 4px 3px;

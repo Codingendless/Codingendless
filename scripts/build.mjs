@@ -14,7 +14,7 @@ if (!Array.isArray(products) || products.length > TOTAL_SLOTS) {
 const published = products.map(product => product?.published === false ? null : product);
 const uploadedAssets = new Set();
 for (const product of published) {
-  for (const value of [product?.logo, product?.previewImage]) {
+  for (const value of [product?.logo, product?.previewImage, product?.miniProgramCode]) {
     if (typeof value !== "string") continue;
     const url = URL.parse(value, site);
     if (url?.origin === site.origin && url.pathname.startsWith("/assets/products/")) {
@@ -69,6 +69,9 @@ for (const [index, product] of published.entries()) {
   await validateAsset(product.logo, field + " logo");
   if (!product.url || product.type === "app" || product.previewImage !== undefined) {
     await validateAsset(product.previewImage, field + " previewImage");
+  }
+  if (product.miniProgramCode !== undefined) {
+    await validateAsset(product.miniProgramCode, field + " miniProgramCode");
   }
   if (product.previewUrl !== undefined) productUrl(product.previewUrl, field + " previewUrl");
 }

@@ -3,6 +3,7 @@ import { GRID_SIZE, TOTAL_SLOTS, revealOrder } from "./reveal-order.js";
 import { shuffled } from "./random.js";
 import { createSky } from "./sky.js";
 import { createSound } from "./sound.js";
+import { showWebsitePreview } from "./website-preview.js";
 
 const wall = document.querySelector("#wall");
 const frame = document.querySelector("#frame");
@@ -66,36 +67,65 @@ function makeLogo(product) {
   return logo;
 }
 
-function previewMessage(message) {
+function previewMessage(message, container = media) {
   const text = document.createElement("p");
   text.className = "preview-message";
   text.textContent = message;
-  media.replaceChildren(text);
+  container.replaceChildren(text);
 }
 
-function showPreviewMedia(product, address) {
-  const imageUrl = httpUrl(product.previewImage);
-  if (imageUrl) {
-    const image = new Image();
-    image.alt = product.name + "预览";
-    image.addEventListener("error", () => {
-      if (media.contains(image)) previewMessage("首页图片暂时无法加载");
-    }, { once: true });
-    image.src = imageUrl.href;
-    media.replaceChildren(image);
-  } else if (product.type === "app") {
-    previewMessage("首页截图待补充");
+function showPreviewImage(container, product, src) {
+  const image = new Image();
+  image.alt = product.name + "预览";
+  image.addEventListener("error", () => {
+    if (container.contains(image)) previewMessage("预览图暂时无法加载", container);
+  }, { once: true });
+  image.src = src;
+  container.replaceChildren(image);
+
+  const codeUrl = product.type === "app" && httpUrl(product.miniProgramCode);
+  if (!codeUrl) return;
+
+  const link = document.createElement("a");
+  link.className = "mini-program-code";
+  link.href = codeUrl.href;
+  link.target = "_blank";
+  link.rel = "noopener";
+  link.title = "查看小程序码原图";
+  if (container === media) link.tabIndex = -1;
+  const code = new Image();
+  code.alt = product.name + "小程序码";
+  code.addEventListener("error", () => link.remove(), { once: true });
+  code.src = codeUrl.href;
+  const caption = document.createElement("span");
+  caption.textContent = "微信扫一扫";
+  link.append(code, caption);
+  container.append(link);
+}
+
+function showPreviewMedia(card, product, address) {
+  const container = card.querySelector(".preview-media, .detail-media");
+  const open = card.querySelector(".preview-open");
+  const website = product.type === "web" && address;
+  open.hidden = !website;
+  if (website) {
+    open.href = address.href;
+    open.setAttribute("aria-label", "在新标签页打开" + product.name);
   } else {
+    open.removeAttribute("href");
+    open.removeAttribute("aria-label");
+  }
+
+  const imageUrl = httpUrl(product.previewImage);
+  if (website) {
+    // The API indexes the catalog, not the randomly assigned cell on the wall.
+    const slot = /^https?:\/\//i.test(product.url.trim()) ? products.indexOf(product) + 1 : null;
     const destination = httpUrl(product.previewUrl) ?? address;
-    const frameEl = document.createElement("iframe");
-    frameEl.src = destination.href;
-    frameEl.title = product.name + "首页";
-    frameEl.tabIndex = -1;
-    frameEl.referrerPolicy = "no-referrer";
-    if (destination.origin !== location.origin) {
-      frameEl.setAttribute("sandbox", "allow-scripts allow-same-origin");
-    }
-    media.replaceChildren(frameEl);
+    void showWebsitePreview(container, product.name, slot, imageUrl?.href, destination);
+  } else if (imageUrl) {
+    showPreviewImage(container, product, imageUrl.href);
+  } else {
+    previewMessage("首页截图待补充", container);
   }
 }
 
@@ -121,7 +151,7 @@ function closePreview() {
 function closeSoon() {
   clearTimeout(openTimer);
   clearTimeout(closeTimer);
-  closeTimer = setTimeout(closePreview, 210);
+  closeTimer = setTimeout(closePreview, 400);
 }
 
 function positionPreview(glide = false) {
@@ -161,9 +191,6 @@ function positionPreview(glide = false) {
   preview.style.setProperty("--py", Math.round(top) + "px");
   preview.style.setProperty("--point", Math.round(point) + "px");
 
-  const frameEl = media.querySelector("iframe");
-  if (frameEl) frameEl.style.transform = "scale(" + media.clientWidth / 720 + ")";
-
   // Draw a subtle golden constellation sightline from the hovered tile to the preview pointer tip
   const fromX = (link.left + link.right) * 0.5;
   const fromY = (link.top + link.bottom) * 0.5;
@@ -177,7 +204,9 @@ function positionPreview(glide = false) {
 }
 
 function platformName(product) {
-  return product.platform ?? (product.type === "app" ? "App" : "Web");
+  if (product.platform) return product.platform;
+  if (product.type === "app" && product.miniProgramCode) return "微信小程序";
+  return product.type === "app" ? "App" : "Web";
 }
 
 function openPreview(link, product, address) {
@@ -201,9 +230,11 @@ function openPreview(link, product, address) {
   preview.querySelector(".preview-title").textContent = product.name;
   preview.querySelector(".preview-address").textContent = product.exampleAddress ??
     (address ? address.host + (address.pathname === "/" ? "" : address.pathname) : "点击查看大图");
-  preview.querySelector(".preview-platform").textContent = platformName(product);
+  const platform = preview.querySelector(".preview-platform");
+  platform.hidden = product.type === "web" && Boolean(address);
+  platform.textContent = platformName(product);
   preview.querySelector(".preview-brand").replaceChildren(makeLogo(product));
-  showPreviewMedia(product, address);
+  showPreviewMedia(preview, product, address);
 
   positionPreview(wasOpen);
   if (!wasOpen) {
@@ -215,36 +246,44 @@ function openPreview(link, product, address) {
   }
 }
 
-function productLink(product, address) {
+function showDetail(product, address) {
+  closePreview();
+  detail.querySelector(".preview-brand").replaceChildren(makeLogo(product));
+  detail.querySelector("h2").textContent = product.name;
+  detail.querySelector("p").textContent = product.description || address?.host || platformName(product) + " 预览";
+  detail.classList.toggle("portrait", product.type === "app" && !product.landscape);
+  detail.showModal();
+  showPreviewMedia(detail, product, address);
+  sound.playUi("open");
+  syncSky();
+}
+
+function productLink(product, address, onWall = false) {
   const link = document.createElement("a");
   if (address) {
     link.href = address.href;
-    return link;
+    if (product.type !== "web") return link;
+    link.target = "_blank";
+    link.rel = "noopener noreferrer";
+    if (!onWall) return link;
+  } else {
+    // Keep a usable image link for open-in-new-tab and modified clicks.
+    link.href = product.previewImage;
+    link.setAttribute("aria-haspopup", "dialog");
   }
 
-  // Keep a usable image link for open-in-new-tab and modified clicks.
-  link.href = product.previewImage;
-  link.setAttribute("aria-haspopup", "dialog");
   link.addEventListener("click", event => {
     if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+    // On touch screens the first tap replaces the hover preview.
+    if (address && pointerPreview.matches && event.pointerType !== "touch") return;
     event.preventDefault();
-    closePreview();
-    detail.querySelector(".preview-brand").replaceChildren(makeLogo(product));
-    detail.querySelector("h2").textContent = product.name;
-    detail.querySelector("p").textContent = product.description || platformName(product) + " 预览";
-    const image = detail.querySelector(":scope > img");
-    image.alt = product.name + "预览";
-    image.src = link.href;
-    detail.classList.toggle("portrait", product.type === "app" && !product.landscape);
-    detail.showModal();
-    sound.playUi("open");
-    syncSky();
+    showDetail(product, address);
   });
   return link;
 }
 
 function makeLink(product, address) {
-  const link = productLink(product, address);
+  const link = productLink(product, address, true);
   link.className = "slot lit";
   link.setAttribute("aria-label", product.name);
   const logo = makeLogo(product);
@@ -255,7 +294,8 @@ function makeLink(product, address) {
     clearTimeout(closeTimer);
     clearTimeout(openTimer);
     sound.playHover(Number(link.dataset.slot));
-    const delay = previewOpen ? 45 : 135;
+    // Let the pointer cross other cells on its way to the external link.
+    const delay = previewOpen ? 180 : 135;
     openTimer = setTimeout(() => openPreview(link, product, address), delay);
   });
   link.addEventListener("pointermove", event => {
@@ -699,6 +739,7 @@ document.querySelector("#catalog-open").addEventListener("click", () => {
 for (const dialog of [catalog, detail]) {
   dialog.querySelector("button").addEventListener("click", () => dialog.close());
   dialog.addEventListener("close", () => {
+    if (dialog === detail && !detail.open) detail.querySelector(".detail-media").replaceChildren();
     sound.playUi("close");
     syncSky();
   });
@@ -710,7 +751,10 @@ for (const dialog of [catalog, detail]) {
   });
 }
 
-preview.addEventListener("pointerenter", () => clearTimeout(closeTimer));
+preview.addEventListener("pointerenter", () => {
+  clearTimeout(openTimer);
+  clearTimeout(closeTimer);
+});
 preview.addEventListener("pointerleave", () => {
   if (!activeLink?.matches(":focus-visible")) closeSoon();
 });
