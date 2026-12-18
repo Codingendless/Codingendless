@@ -2,7 +2,7 @@ export const products = [
   {
     "name": "内容标检 · LabelCheck",
     "type": "web",
-    "url": "https://github.com/Deeplorex/AigcChecker",
+    "url": "https://aigchecker.com",
     "logo": "./assets/products/aigcchecker.png",
     "previewImage": "./assets/products/aigcchecker-preview.webp"
   },
@@ -108,7 +108,7 @@ export const products = [
   {
     "name": "Next From Here",
     "type": "web",
-    "url": "",
+    "url": "https://nextfrom.here",
     "logo": "./assets/products/nextfrom-here.png",
     "previewImage": "./assets/products/nextfrom-here-preview.webp",
     "description": "从当下的困惑出发，理清目标，给自己安排一个今天就能完成的小行动。"

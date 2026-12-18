@@ -6,7 +6,7 @@
 
 ## 网页
 
-<p><img src="../public/assets/products/aigcchecker.png" align="center" width="24" alt="">　<strong><a href="https://github.com/Deeplorex/AigcChecker">内容标检 · LabelCheck</a></strong>　<a href="../public/assets/products/aigcchecker-preview.webp">预览</a><br>在浏览器里检查图片、视频和文本中的 AI 内容标识。</p>
+<p><img src="../public/assets/products/aigcchecker.png" align="center" width="24" alt="">　<strong><a href="https://aigchecker.com">内容标检 · LabelCheck</a></strong>　<a href="../public/assets/products/aigcchecker-preview.webp">预览</a><br>在浏览器里检查图片、视频和文本中的 AI 内容标识。</p>
 
 <p><img src="../public/assets/products/auremuse.png" align="center" width="24" alt="">　<strong><a href="https://xiangji.deeplorex.com">幻镜 · Auremuse</a></strong>　<a href="../public/assets/products/auremuse-preview.webp">预览</a><br>挑一张喜欢的效果图，用自己的照片试试同样的风格。</p>
 
@@ -28,7 +28,7 @@
 
 <p><img src="../public/assets/products/namefold.png" align="center" width="24" alt="">　<strong><a href="https://literalatlas.com">字灵大陆 · Literal Atlas</a></strong>　<a href="../public/assets/products/namefold-preview.webp">预览</a><br>从地名的字面翻译出发，探索各省的地理和文化。</p>
 
-<p><img src="../public/assets/products/nextfrom-here.png" align="center" width="24" alt="">　<strong>Next From Here</strong>　<a href="../public/assets/products/nextfrom-here-preview.webp">预览</a><br>从当下的困惑出发，理清目标，给自己安排一个今天就能完成的小行动。</p>
+<p><img src="../public/assets/products/nextfrom-here.png" align="center" width="24" alt="">　<strong><a href="https://nextfrom.here">Next From Here</a></strong>　<a href="../public/assets/products/nextfrom-here-preview.webp">预览</a><br>从当下的困惑出发，理清目标，给自己安排一个今天就能完成的小行动。</p>
 
 <p><img src="../public/assets/products/pingrown.png" align="center" width="24" alt="">　<strong><a href="https://pin.deeplorex.com">一枚成就 · PinGrown</a></strong>　<a href="../public/assets/products/pingrown-preview.webp">预览</a><br>把今天做成的一件小事铸成一枚徽章。</p>
 
