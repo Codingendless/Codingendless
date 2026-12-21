@@ -110,6 +110,13 @@ export function createSound() {
       const note = SCALE[(col + Math.floor(row / 2)) % SCALE.length];
       tone(note, { duration: 0.55, volume: 0.1, overtone: 2, overtoneVolume: 0.025 });
     },
+    playOrbit(slotIndex = 0) {
+      if (!enabled) return;
+      const col = slotIndex % 10;
+      const row = Math.floor(slotIndex / 10);
+      const note = SCALE[(col + Math.floor(row / 2)) % SCALE.length];
+      tone(note, { duration: 0.65, volume: 0.045, overtone: 2, overtoneVolume: 0.012 });
+    },
     playRipple(xNorm = 0.5, yNorm = 0.5, subtle = false) {
       if (!enabled) return;
       const now = performance.now();

@@ -44,17 +44,18 @@ export async function showWebsitePreview(container, name, slot, screenshot, dest
 
   const shared = slot ? await openGraphImage(slot) : undefined;
   for (const src of [shared, screenshot]) {
-    if (!view.isConnected) return;
+    if (!view.isConnected) return false;
     if (!src) continue;
     const image = await loadImage(src, name);
     if (image) {
+      if (!view.isConnected) return false;
       view.replaceChildren(image);
       view.removeAttribute("aria-busy");
-      return;
+      return true;
     }
   }
 
-  if (!view.isConnected) return;
+  if (!view.isConnected) return false;
   const frame = document.createElement("iframe");
   frame.src = destination.href;
   frame.title = name + "首页";
@@ -65,7 +66,17 @@ export async function showWebsitePreview(container, name, slot, screenshot, dest
   if (destination.origin !== location.origin) {
     frame.setAttribute("sandbox", "allow-scripts allow-same-origin");
   }
+  const frameReady = new Promise(resolve => {
+    const timeout = setTimeout(() => resolve(true), 4000);
+    const done = () => {
+      clearTimeout(timeout);
+      resolve(view.isConnected);
+    };
+    frame.addEventListener("load", done, { once: true });
+    frame.addEventListener("error", done, { once: true });
+  });
   view.replaceChildren(frame);
   view.removeAttribute("aria-busy");
   frameSizes.observe(container);
+  return frameReady;
 }

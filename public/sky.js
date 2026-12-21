@@ -1,3 +1,4 @@
+import { normalizePhase, phaseToStopIndex, remainingStopSeconds, stopIndexToPhase } from "./orbit-loop.js";
 import { randomStream } from "./random.js";
 
 const TAU = Math.PI * 2;
@@ -160,7 +161,46 @@ function makeRibbon(rx, ry, tilt, spread, scale, random, frameHalf) {
     return 0.32 + 0.68 * ((r - 0.55) / 0.49);
   }
 
-  function drawLayer(ctx, time, isFront) {
+  function getPoint(phase) {
+    const head = normalizePhase(phase) * steps;
+    const n = Math.floor(head);
+    const frac = head - n;
+    const a = points[n];
+    const b = points[(n + 1) % steps];
+    return {
+      x: a.x + (b.x - a.x) * frac,
+      y: a.y + (b.y - a.y) * frac,
+      front: a.front,
+      index: n
+    };
+  }
+
+  function drawComet(ctx, phase, isFront, tailStrength = 1) {
+    const p = getPoint(phase);
+    const belongsFront = p.front > 0;
+    if (belongsFront !== isFront) return;
+    const veil = isFront ? (0.45 + 0.55 * centerVeil(p.x, p.y)) : 1;
+    const n = p.index;
+
+    for (let i = 0; i < 14; i++) {
+      ctx.lineWidth = 1.9 - i * .115;
+      ctx.strokeStyle = p.y > ry * .68 ? "#9bf3ff" : "#ffdf91";
+      ctx.globalAlpha = .95 * tailStrength * veil * (1 - i / 14) ** 2;
+      traceRange(ctx, points, n + steps - 6 * (i + 1), 6);
+    }
+    drawStar(ctx, ember, p.x, p.y, spread * 4.2, (.62 + .23 * tailStrength) * veil);
+    drawStar(ctx, star, p.x, p.y, Math.min(54, spread * 2), veil);
+  }
+
+  function drawLayer(ctx, orbitTime, ambientTime, isFront, orbitState = {}) {
+    const {
+      stopCount = 0,
+      phase = .19,
+      activeStop = -1,
+      speed = 1,
+      paused = false
+    } = orbitState;
+
     ctx.save();
     ctx.globalCompositeOperation = "lighter";
     ctx.drawImage(isFront ? frontImg : backImg, -w / 2, -h / 2, w, h);
@@ -170,50 +210,54 @@ function makeRibbon(rx, ry, tilt, spread, scale, random, frameHalf) {
     ctx.strokeStyle = isFront ? "#ffe8b446" : "#ffe3a153";
     const start = isFront ? QUARTER : 3 * QUARTER;
     for (const offset of [-1, -.45, .8]) {
-      traceRange(ctx, points, start, HALF, offset * sin(time * .58 + offset));
+      traceRange(ctx, points, start, HALF, offset * sin(orbitTime * .58 + offset));
     }
 
     for (const mote of motes) {
-      const step = (mote.phase + time * mote.speed) % 1 * steps;
+      const step = (mote.phase + orbitTime * mote.speed) % 1 * steps;
       const index = Math.floor(step);
       const p = points[index];
       const belongsFront = p.front > 0;
       if (belongsFront !== isFront) continue;
       const q = points[(index + 1) % steps];
-      let alpha = .45 + .45 * sin(6 * mote.phase + time * mote.speed * 84);
-      const offset = mote.offset + .15 * cos(time + mote.phase * 9);
+      let alpha = .45 + .45 * sin(6 * mote.phase + ambientTime * mote.speed * 84);
+      const offset = mote.offset + .15 * cos(orbitTime + mote.phase * 9);
       const x = p.x + (q.x - p.x) * (step - index) + p.nx * offset;
       const y = p.y + (q.y - p.y) * (step - index) + p.ny * offset;
       if (isFront) alpha *= centerVeil(x, y);
       drawStar(ctx, p.y > ry * .76 ? frost : ember, x, y, mote.size, alpha);
     }
 
-    // Twin comets, half a lap apart: seamlessly cross from behind to in front of the gilded frame!
-    for (const phase of [.19, .69]) {
-      const head = ((phase + time / 15) % 1) * steps;
-      const n = Math.floor(head);
-      const a = points[n];
-      const belongsFront = a.front > 0;
-      if (belongsFront !== isFront) continue;
-      const b = points[(n + 1) % steps];
-      const x = a.x + (b.x - a.x) * (head - n);
-      const y = a.y + (b.y - a.y) * (head - n);
-      const veil = isFront ? (0.45 + 0.55 * centerVeil(x, y)) : 1;
-
-      for (let i = 0; i < 14; i++) {
-        ctx.lineWidth = 1.9 - i * .115;
-        ctx.strokeStyle = a.y > ry * .68 ? "#9bf3ff" : "#ffdf91";
-        ctx.globalAlpha = .95 * veil * (1 - i / 14) ** 2;
-        traceRange(ctx, points, n + steps - 6 * (i + 1), 6);
+    // Orbital waypoints mapped 1-to-1 to lit pixel tiles
+    if (stopCount > 0) {
+      for (let i = 0; i < stopCount; i++) {
+        const wp = getPoint(i / stopCount);
+        const belongsFront = wp.front > 0;
+        if (belongsFront !== isFront) continue;
+        const veil = isFront ? (0.45 + 0.55 * centerVeil(wp.x, wp.y)) : 1;
+        const isActive = i === activeStop;
+        const pulse = isActive
+          ? (paused ? 0.72 : 0.86 + 0.14 * sin(ambientTime * 4.2))
+          : 0.45 + 0.15 * sin(ambientTime * 1.4 + i * 0.9);
+        if (isActive) {
+          drawStar(ctx, ember, wp.x, wp.y, Math.max(16, spread * 1.7), 0.72 * veil * pulse);
+          drawStar(ctx, star, wp.x, wp.y, Math.min(26, Math.max(12, spread * 1.05)), 0.95 * veil * pulse);
+        } else {
+          drawStar(ctx, wp.y > ry * .76 ? frost : ember, wp.x, wp.y, Math.min(13, Math.max(7, spread * .48)), 0.62 * veil * pulse);
+        }
       }
-      drawStar(ctx, ember, x, y, spread * 4.2, .85 * veil);
-      drawStar(ctx, star, x, y, Math.min(54, spread * 2), veil);
+      drawComet(ctx, phase, isFront, 0.3 + 0.7 * speed);
+    } else {
+      // Fallback twin comets when there are no lit product waypoints
+      for (const basePhase of [.19, .69]) {
+        drawComet(ctx, basePhase + orbitTime / 15, isFront, 1);
+      }
     }
 
     ctx.restore();
   }
 
-  return { points, drawLayer };
+  return { points, getPoint, drawLayer };
 }
 
 function makeGalaxy(side, scale, random) {
@@ -310,7 +354,7 @@ export function createSky(canvas, frontCanvas, wall, count, options = {}) {
   const galaxyOpacity = count < 20 ? 1 - count / 20 : 0;
 
   let width = 0, height = 0, center = 0, side = 0;
-  let wallLeft = 0, wallTop = 0;
+  let wallLeft = 0, wallTop = 0, wallPageLeft = 0, wallPageTop = 0;
   let ribbon = null, core = null;
   let dust = [];
   let mistStars = [];
@@ -320,6 +364,29 @@ export function createSky(canvas, frontCanvas, wall, count, options = {}) {
   const meteors = [];
   const waves = [];
   const MAX_SPARKS = 240;
+
+  // Orbital loop clock & waypoint mapping state
+  let orbitTime = 0;
+  let orbitPhase = 0.19;
+  let orbitSpeed = 1;
+  let orbitCometSpeed = 1;
+  let orbitPaused = false;
+  let orbitHolding = false;
+  let orbitStopCount = 0;
+  let orbitStepSeconds = 3.8;
+  let orbitOnStop = null;
+  let activeOrbitStop = -1;
+  let lastReportedStop = -1;
+
+  // Orbital comet -> active pixel tile sightline
+  const orbitLink = {
+    active: false,
+    alpha: 0,
+    col: 0,
+    row: 0,
+    x2: 0, y2: 0,
+    tx2: 0, ty2: 0
+  };
 
   // Spring-damped parallax & pointer state
   let dx = 0, dy = 0, vx = 0, vy = 0;
@@ -349,7 +416,25 @@ export function createSky(canvas, frontCanvas, wall, count, options = {}) {
     side = bounds.width;
     wallLeft = bounds.left;
     wallTop = bounds.top;
-    center = bounds.top + scrollY + side / 2;
+    wallPageLeft = bounds.left + scrollX;
+    wallPageTop = bounds.top + scrollY;
+    center = wallPageTop + side / 2;
+    if (orbitLink.active && side > 0) {
+      const cell = side / 10;
+      orbitLink.tx2 = wallPageLeft + (orbitLink.col + 0.5) * cell;
+      orbitLink.ty2 = wallPageTop + (orbitLink.row + 0.5) * cell;
+    }
+  }
+
+  function getOrbitPagePoint(phase) {
+    if (!ribbon || !width) return null;
+    const p = ribbon.getPoint(phase);
+    const isFront = p.front > 0;
+    return {
+      x: width / 2 + dx * (isFront ? 15 : 9) + p.x,
+      y: center + dy * (isFront ? 11 : 7) + p.y,
+      isFront
+    };
   }
 
   function resize() {
@@ -434,6 +519,53 @@ export function createSky(canvas, frontCanvas, wall, count, options = {}) {
         sprite: Math.random() < cyanChance ? frost : Math.random() < 0.2 ? star : ember
       });
     }
+  }
+
+  function drawOrbitLink(fctx) {
+    if (orbitLink.alpha <= 0.01 || orbitStopCount <= 0) return;
+    const start = getOrbitPagePoint(orbitPhase);
+    if (!start) return;
+
+    const x1 = start.x;
+    const y1 = start.y;
+    const x2 = orbitLink.x2;
+    const y2 = orbitLink.y2;
+    const alpha = orbitLink.alpha;
+    const dist = Math.hypot(x2 - x1, y2 - y1);
+    const midX = (x1 + x2) * 0.5;
+    const midY = (y1 + y2) * 0.5 - Math.min(42, dist * 0.14);
+
+    fctx.save();
+    fctx.globalCompositeOperation = "lighter";
+
+    const grad = fctx.createLinearGradient(x1, y1, x2, y2);
+    grad.addColorStop(0, "rgba(155, 243, 255, 0.85)");
+    grad.addColorStop(0.5, "rgba(248, 212, 152, 0.42)");
+    grad.addColorStop(1, "rgba(255, 229, 168, 0.88)");
+
+    fctx.strokeStyle = grad;
+    fctx.lineWidth = 2.4;
+    fctx.globalAlpha = alpha * 0.18;
+    fctx.beginPath();
+    fctx.moveTo(x1, y1);
+    fctx.quadraticCurveTo(midX, midY, x2, y2);
+    fctx.stroke();
+
+    fctx.lineWidth = 0.95;
+    fctx.globalAlpha = alpha * 0.58;
+    fctx.beginPath();
+    fctx.moveTo(x1, y1);
+    fctx.quadraticCurveTo(midX, midY, x2, y2);
+    fctx.stroke();
+
+    const u = (elapsed * 1.15) % 1;
+    const inv = 1 - u;
+    const px = inv * inv * x1 + 2 * inv * u * midX + u * u * x2;
+    const py = inv * inv * y1 + 2 * inv * u * midY + u * u * y2;
+    drawStar(fctx, frost, px, py, 13, alpha * 0.78);
+    drawStar(fctx, ember, x2, y2, 12, alpha * 0.65);
+
+    fctx.restore();
   }
 
   function drawTether(fctx) {
@@ -665,12 +797,20 @@ export function createSky(canvas, frontCanvas, wall, count, options = {}) {
   function draw(dt) {
     if (!width || !height || !ribbon) return;
 
+    const orbitState = {
+      stopCount: orbitStopCount,
+      phase: orbitPhase,
+      activeStop: activeOrbitStop,
+      speed: orbitCometSpeed,
+      paused: orbitPaused
+    };
+
     // 1. Back sky canvas (rear orbital arc + interactive floating star dust)
     ctx.clearRect(0, 0, width, height);
     ctx.save();
     ctx.translate(width / 2 + dx * 9, center + dy * 7);
     if (galaxyOpacity > 0 || side > width * .63) ctx.globalAlpha = .78;
-    ribbon.drawLayer(ctx, elapsed, false);
+    ribbon.drawLayer(ctx, orbitTime, elapsed, false, orbitState);
     ctx.restore();
 
     const pPageX = pointerClientX;
@@ -717,17 +857,23 @@ export function createSky(canvas, frontCanvas, wall, count, options = {}) {
       frontCtx.save();
       frontCtx.translate(width / 2 + dx * 15, center + dy * 11);
       if (side > width * .63) frontCtx.globalAlpha = .72;
-      ribbon.drawLayer(frontCtx, elapsed, true);
+      ribbon.drawLayer(frontCtx, orbitTime, elapsed, true, orbitState);
       frontCtx.restore();
 
-      // Smoothly update tether interpolation & opacity
+      // Smoothly update orbital-to-tile sightline & tile-to-preview tether
       const tEase = 1 - Math.exp(-dt * 16);
+      const showOrbitLink = orbitLink.active && !orbitPaused;
+      orbitLink.alpha += ((showOrbitLink ? 1 : 0) - orbitLink.alpha) * tEase;
+      orbitLink.x2 += (orbitLink.tx2 - orbitLink.x2) * tEase;
+      orbitLink.y2 += (orbitLink.ty2 - orbitLink.y2) * tEase;
+
       tether.alpha += ((tether.active ? 1 : 0) - tether.alpha) * tEase;
       tether.x1 += (tether.tx1 - tether.x1) * tEase;
       tether.y1 += (tether.ty1 - tether.y1) * tEase;
       tether.x2 += (tether.tx2 - tether.x2) * tEase;
       tether.y2 += (tether.ty2 - tether.y2) * tEase;
 
+      drawOrbitLink(frontCtx);
       drawTether(frontCtx);
       updateAndDrawMeteors(frontCtx, dt);
       updateAndDrawSparks(frontCtx, dt);
@@ -738,9 +884,73 @@ export function createSky(canvas, frontCanvas, wall, count, options = {}) {
   }
 
   function animate(now) {
-    const dt = Math.max(0, Math.min((now - lastTime) / 1000, .06));
+    const rawDt = Math.max(0, (now - lastTime) / 1000);
+    const dt = Math.min(rawDt, .06);
+    const orbitDt = Math.min(rawDt, .5);
     lastTime = now;
-    elapsed += dt;
+    elapsed += orbitDt;
+
+    // Smoothly decelerate/accelerate the orbital loop on manual pause & resume
+    const targetOrbitSpeed = orbitPaused ? 0 : 1;
+    orbitSpeed += (targetOrbitSpeed - orbitSpeed) * (1 - Math.exp(-orbitDt * 14));
+    if (orbitPaused && orbitSpeed < 0.002) orbitSpeed = 0;
+    orbitTime += orbitDt * orbitSpeed;
+
+    // Comet holds on the active waypoint while waiting for preview media to finish loading
+    const targetCometSpeed = orbitPaused || orbitHolding ? 0 : 1;
+    orbitCometSpeed += (targetCometSpeed - orbitCometSpeed) * (1 - Math.exp(-orbitDt * 14));
+    if ((orbitPaused || orbitHolding) && orbitCometSpeed < 0.002) orbitCometSpeed = 0;
+
+    if (orbitStopCount > 0 && !orbitPaused) {
+      if (lastReportedStop < 0) {
+        const firstStop = phaseToStopIndex(orbitPhase, orbitStopCount);
+        activeOrbitStop = firstStop;
+        lastReportedStop = firstStop;
+        const pt = getOrbitPagePoint(firstStop / orbitStopCount);
+        if (pt) {
+          spawnSparks(pt.x, pt.y, 5, {
+            speedMin: 12,
+            speedMax: 48,
+            cyanChance: 0.35,
+            lifeMin: 0.3,
+            lifeMax: 0.65,
+            sizeMin: 3,
+            sizeMax: 8
+          });
+        }
+        orbitOnStop?.(firstStop, { phase: orbitPhase });
+        if (orbitHolding) {
+          orbitPhase = stopIndexToPhase(firstStop, orbitStopCount);
+          orbitCometSpeed = 0;
+        }
+      } else if (!orbitHolding && orbitCometSpeed > 0.001) {
+        const lapSeconds = orbitStopCount * orbitStepSeconds;
+        orbitPhase = normalizePhase(orbitPhase + (orbitDt * orbitCometSpeed) / lapSeconds);
+        const nextStop = phaseToStopIndex(orbitPhase, orbitStopCount);
+        activeOrbitStop = nextStop;
+        if (nextStop !== lastReportedStop) {
+          lastReportedStop = nextStop;
+          const pt = getOrbitPagePoint(nextStop / orbitStopCount);
+          if (pt) {
+            spawnSparks(pt.x, pt.y, 5, {
+              speedMin: 12,
+              speedMax: 48,
+              cyanChance: 0.35,
+              lifeMin: 0.3,
+              lifeMax: 0.65,
+              sizeMin: 3,
+              sizeMax: 8
+            });
+          }
+          orbitOnStop?.(nextStop, { phase: orbitPhase });
+          if (orbitHolding) {
+            // Anchor cleanly at the waypoint so the full dwell time starts after preview load completes
+            orbitPhase = stopIndexToPhase(nextStop, orbitStopCount);
+            orbitCometSpeed = 0;
+          }
+        }
+      }
+    }
 
     // Underdamped spring physics for parallax feels organic & tactile
     const stiffness = 26;
@@ -872,6 +1082,60 @@ export function createSky(canvas, frontCanvas, wall, count, options = {}) {
     },
     clearTether() {
       tether.active = false;
+    },
+    configureOrbit({
+      count = 0,
+      stepSeconds = 3.8,
+      initialPhase = 0.19,
+      paused = false,
+      onStop = null
+    } = {}) {
+      orbitStopCount = Math.max(0, Math.floor(count));
+      orbitStepSeconds = Math.max(0.5, stepSeconds);
+      orbitPhase = normalizePhase(initialPhase);
+      orbitPaused = Boolean(paused);
+      orbitHolding = false;
+      orbitSpeed = orbitPaused ? 0 : 1;
+      orbitCometSpeed = orbitPaused ? 0 : 1;
+      orbitOnStop = onStop;
+      activeOrbitStop = orbitStopCount > 0 ? phaseToStopIndex(orbitPhase, orbitStopCount) : -1;
+      lastReportedStop = -1;
+    },
+    setOrbitPaused(nextPaused) {
+      orbitPaused = Boolean(nextPaused);
+    },
+    setOrbitHolding(nextHolding) {
+      orbitHolding = Boolean(nextHolding);
+    },
+    setOrbitTarget(col, row, snap = false) {
+      syncWallMetrics();
+      if (!side) return;
+      const cell = side / 10;
+      const tx = wallPageLeft + (col + 0.5) * cell;
+      const ty = wallPageTop + (row + 0.5) * cell;
+      orbitLink.col = col;
+      orbitLink.row = row;
+      orbitLink.tx2 = tx;
+      orbitLink.ty2 = ty;
+      if (snap || !orbitLink.active) {
+        orbitLink.x2 = tx;
+        orbitLink.y2 = ty;
+      }
+      orbitLink.active = true;
+    },
+    clearOrbitTarget() {
+      orbitLink.active = false;
+    },
+    getOrbitState() {
+      return {
+        phase: orbitPhase,
+        index: activeOrbitStop,
+        count: orbitStopCount,
+        paused: orbitPaused,
+        holding: orbitHolding,
+        hasReported: lastReportedStop >= 0,
+        remainingSeconds: remainingStopSeconds(orbitPhase, orbitStopCount, orbitStepSeconds)
+      };
     }
   };
 }

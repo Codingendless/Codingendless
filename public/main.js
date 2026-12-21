@@ -1,3 +1,4 @@
+import { buildOrbitOrder, shouldPauseOrbit, stopIndexToPhase } from "./orbit-loop.js";
 import { exampleLogo, products } from "./product-feed.js";
 import { GRID_SIZE, TOTAL_SLOTS, revealOrder } from "./reveal-order.js";
 import { shuffled } from "./random.js";
@@ -31,6 +32,17 @@ let closeTimer;
 let swapTimer;
 let mediaClearTimer;
 let previewOpen = false;
+let previewSource = null;
+let manualTileHover = false;
+let manualPreviewHover = false;
+let manualFocus = false;
+let revealing = false;
+let orbitResumeTimer;
+let orbitLoadTimer;
+let orbitPaused = true;
+let previewLoadToken = 0;
+const ORBIT_DWELL_SECONDS = 3.8;
+const ORBIT_LOAD_TIMEOUT_MS = 5500;
 
 function httpUrl(value) {
   if (typeof value !== "string" || !value.trim()) return;
@@ -74,17 +86,31 @@ function previewMessage(message, container = media) {
   container.replaceChildren(text);
 }
 
+function waitForImage(image, timeoutMs = 4500) {
+  if (image.complete) return Promise.resolve(true);
+  return new Promise(resolve => {
+    const timer = setTimeout(() => resolve(true), timeoutMs);
+    const done = () => {
+      clearTimeout(timer);
+      resolve(true);
+    };
+    image.addEventListener("load", done, { once: true });
+    image.addEventListener("error", done, { once: true });
+  });
+}
+
 function showPreviewImage(container, product, src) {
   const image = new Image();
   image.alt = product.name + "预览";
   image.addEventListener("error", () => {
     if (container.contains(image)) previewMessage("预览图暂时无法加载", container);
   }, { once: true });
+  const waits = [waitForImage(image)];
   image.src = src;
   container.replaceChildren(image);
 
   const codeUrl = product.type === "app" && httpUrl(product.miniProgramCode);
-  if (!codeUrl) return;
+  if (!codeUrl) return Promise.all(waits).then(() => true);
 
   const link = document.createElement("a");
   link.className = "mini-program-code";
@@ -96,11 +122,13 @@ function showPreviewImage(container, product, src) {
   const code = new Image();
   code.alt = product.name + "小程序码";
   code.addEventListener("error", () => link.remove(), { once: true });
+  waits.push(waitForImage(code, 2500));
   code.src = codeUrl.href;
   const caption = document.createElement("span");
   caption.textContent = "微信扫一扫";
   link.append(code, caption);
   container.append(link);
+  return Promise.all(waits).then(() => true);
 }
 
 function showPreviewMedia(card, product, address) {
@@ -121,20 +149,29 @@ function showPreviewMedia(card, product, address) {
     // The API indexes the catalog, not the randomly assigned cell on the wall.
     const slot = /^https?:\/\//i.test(product.url.trim()) ? products.indexOf(product) + 1 : null;
     const destination = httpUrl(product.previewUrl) ?? address;
-    void showWebsitePreview(container, product.name, slot, imageUrl?.href, destination);
-  } else if (imageUrl) {
-    showPreviewImage(container, product, imageUrl.href);
-  } else {
-    previewMessage("首页截图待补充", container);
+    return showWebsitePreview(container, product.name, slot, imageUrl?.href, destination);
   }
+  if (imageUrl) {
+    return showPreviewImage(container, product, imageUrl.href);
+  }
+  previewMessage("首页截图待补充", container);
+  return Promise.resolve(true);
+}
+
+function releaseOrbitLoadHold() {
+  clearTimeout(orbitLoadTimer);
+  previewLoadToken++;
+  sky.setOrbitHolding(false);
 }
 
 function closePreview() {
   clearTimeout(openTimer);
   clearTimeout(closeTimer);
   clearTimeout(swapTimer);
+  releaseOrbitLoadHold();
   activeLink?.classList.remove("is-active");
   activeLink = undefined;
+  previewSource = null;
   if (previewOpen) {
     previewOpen = false;
     preview.dataset.open = "false";
@@ -160,6 +197,15 @@ function positionPreview(glide = false) {
   const viewportWidth = document.documentElement.clientWidth;
   const link = activeLink.getBoundingClientRect();
   if (!keyboardPreview.matches || link.bottom <= 0 || link.top >= innerHeight) {
+    if (previewSource === "auto" && !keyboardPreview.matches) {
+      if (previewOpen) {
+        previewOpen = false;
+        preview.dataset.open = "false";
+        preview.setAttribute("aria-hidden", "true");
+        sky.clearTether();
+      }
+      return;
+    }
     closePreview();
     return;
   }
@@ -209,13 +255,20 @@ function platformName(product) {
   return product.type === "app" ? "App" : "Web";
 }
 
-function openPreview(link, product, address) {
+function openPreview(link, product, address, source = "manual") {
   clearTimeout(openTimer);
   clearTimeout(closeTimer);
   clearTimeout(mediaClearTimer);
-  if (activeLink === link || detail.open || catalog.open) return;
+  if (detail.open || catalog.open) return Promise.resolve(false);
+  if (activeLink === link) {
+    previewSource = source;
+    if (source === "manual") releaseOrbitLoadHold();
+    if (previewOpen) return Promise.resolve(true);
+  }
 
+  if (source === "manual") releaseOrbitLoadHold();
   const wasOpen = previewOpen;
+  previewSource = source;
   activeLink?.classList.remove("is-active");
   activeLink = link;
   activeLink.classList.add("is-active");
@@ -234,7 +287,7 @@ function openPreview(link, product, address) {
   platform.hidden = product.type === "web" && Boolean(address);
   platform.textContent = platformName(product);
   preview.querySelector(".preview-brand").replaceChildren(makeLogo(product));
-  showPreviewMedia(preview, product, address);
+  const mediaLoaded = showPreviewMedia(preview, product, address);
 
   positionPreview(wasOpen);
   if (!wasOpen) {
@@ -244,6 +297,7 @@ function openPreview(link, product, address) {
     preview.dataset.open = "true";
     preview.setAttribute("aria-hidden", "false");
   }
+  return mediaLoaded;
 }
 
 function showDetail(product, address) {
@@ -291,12 +345,19 @@ function makeLink(product, address) {
 
   link.addEventListener("pointerenter", event => {
     if (!pointerPreview.matches || event.pointerType === "touch") return;
+    manualTileHover = true;
+    syncOrbitLoop();
     clearTimeout(closeTimer);
     clearTimeout(openTimer);
     sound.playHover(Number(link.dataset.slot));
+    if (activeLink === link && previewOpen) {
+      previewSource = "manual";
+      releaseOrbitLoadHold();
+      return;
+    }
     // Let the pointer cross other cells on its way to the external link.
     const delay = previewOpen ? 180 : 135;
-    openTimer = setTimeout(() => openPreview(link, product, address), delay);
+    openTimer = setTimeout(() => openPreview(link, product, address, "manual"), delay);
   });
   link.addEventListener("pointermove", event => {
     if (!pointerPreview.matches || event.pointerType === "touch" || reduced.matches) return;
@@ -306,15 +367,29 @@ function makeLink(product, address) {
     logo.style.setProperty("--tx", (nx * 5.5).toFixed(2) + "px");
     logo.style.setProperty("--ty", (ny * 5.5).toFixed(2) + "px");
   }, { passive: true });
-  link.addEventListener("pointerleave", () => {
+  link.addEventListener("pointerleave", event => {
     logo.style.removeProperty("--tx");
     logo.style.removeProperty("--ty");
-    if (pointerPreview.matches && !link.matches(":focus-visible")) closeSoon();
+    if (event.pointerType === "touch") return;
+    manualTileHover = false;
+    clearTimeout(openTimer);
+    const wasManual = previewSource === "manual";
+    if (pointerPreview.matches && wasManual && !link.matches(":focus-visible")) closeSoon();
+    syncOrbitLoop({ delay: wasManual ? 1100 : 500 });
   });
   link.addEventListener("focus", () => {
-    if (keyboardPreview.matches && link.matches(":focus-visible")) openPreview(link, product, address);
+    if (link.matches(":focus-visible")) {
+      manualFocus = true;
+      syncOrbitLoop();
+      if (keyboardPreview.matches) openPreview(link, product, address, "manual");
+    }
   });
-  link.addEventListener("blur", closeSoon);
+  link.addEventListener("blur", () => {
+    manualFocus = false;
+    const wasManual = previewSource === "manual";
+    if (wasManual) closeSoon();
+    syncOrbitLoop({ delay: wasManual ? 1000 : 500 });
+  });
   return link;
 }
 
@@ -378,6 +453,17 @@ wall.append(tiles);
 progress.setAttribute("aria-valuenow", assigned.size);
 const counter = progress.querySelector("b");
 const filled = [...assigned.keys()].map(slot => wall.children[slot]);
+const orbitItems = buildOrbitOrder([...assigned.keys()], GRID_SIZE).map(slot => {
+  const { product, address } = assigned.get(slot);
+  return {
+    slot,
+    col: slot % GRID_SIZE,
+    row: Math.floor(slot / GRID_SIZE),
+    tile: wall.children[slot],
+    product,
+    address
+  };
+});
 const sky = createSky(
   document.querySelector(".sky"),
   document.querySelector(".sky-front"),
@@ -390,6 +476,119 @@ let playing;
 let countFrame;
 let entrance = [];
 const activeRipples = new Set();
+let draggingFog = false;
+
+function isOrbitPausedState() {
+  return shouldPauseOrbit({
+    playing,
+    hidden: document.hidden,
+    revealing,
+    artOnly: wall.inert,
+    dialogOpen: detail.open || catalog.open,
+    manualTileHover,
+    manualPreviewHover,
+    manualFocus,
+    draggingFog,
+    stopCount: orbitItems.length
+  });
+}
+
+function activateOrbitStop(index, { spark = true } = {}) {
+  const item = orbitItems[index];
+  if (!item || isOrbitPausedState()) return;
+  const bounds = item.tile.getBoundingClientRect();
+  const inViewport = bounds.bottom > 0 && bounds.top < innerHeight;
+
+  sky.setOrbitTarget(item.col, item.row, !previewOpen);
+  if (spark && inViewport) {
+    sky.emitSparks(
+      (bounds.left + bounds.right) * 0.5,
+      (bounds.top + bounds.bottom) * 0.5,
+      6,
+      {
+        speedMin: 14,
+        speedMax: 52,
+        cyanChance: 0.32,
+        lifeMin: 0.32,
+        lifeMax: 0.68,
+        sizeMin: 3,
+        sizeMax: 8
+      }
+    );
+    sound.playOrbit(item.slot);
+  }
+
+  if (keyboardPreview.matches && inViewport) {
+    // Hold the orbital comet on this waypoint until the preview content finishes loading,
+    // then dwell for ORBIT_DWELL_SECONDS so visitors can actually take in the product.
+    clearTimeout(orbitLoadTimer);
+    const token = ++previewLoadToken;
+    sky.setOrbitHolding(true);
+    const finishHold = () => {
+      if (token !== previewLoadToken) return;
+      clearTimeout(orbitLoadTimer);
+      sky.setOrbitHolding(false);
+    };
+    orbitLoadTimer = setTimeout(finishHold, ORBIT_LOAD_TIMEOUT_MS);
+    void openPreview(item.tile, item.product, item.address, "auto").finally(finishHold);
+  } else {
+    releaseOrbitLoadHold();
+    if (previewOpen) closePreview();
+    if (activeLink !== item.tile) {
+      activeLink?.classList.remove("is-active");
+      activeLink = item.tile;
+      activeLink.classList.add("is-active");
+      previewSource = "auto";
+    }
+  }
+}
+
+function syncOrbitLoop({ delay = 900 } = {}) {
+  clearTimeout(orbitResumeTimer);
+  if (isOrbitPausedState()) {
+    if (!orbitPaused) {
+      orbitPaused = true;
+      sky.setOrbitPaused(true);
+      sky.clearOrbitTarget();
+    }
+    return;
+  }
+  if (!orbitPaused) return;
+
+  const resume = () => {
+    if (isOrbitPausedState()) return;
+    orbitPaused = false;
+    sky.setOrbitPaused(false);
+    const state = sky.getOrbitState();
+    if (state.index < 0) return;
+
+    const currentItem = orbitItems[state.index];
+    if (previewSource === "auto" && activeLink === currentItem?.tile) {
+      sky.setOrbitTarget(currentItem.col, currentItem.row, true);
+      return;
+    }
+    if (state.hasReported && !previewOpen && state.remainingSeconds >= 0.6) {
+      activateOrbitStop(state.index, { spark: false });
+    }
+  };
+
+  if (delay <= 0) {
+    resume();
+  } else {
+    orbitResumeTimer = setTimeout(resume, delay);
+  }
+}
+
+const initialOrbitIndex = orbitItems.length ? Math.floor(orbitItems.length * 0.22) : 0;
+sky.configureOrbit({
+  count: orbitItems.length,
+  stepSeconds: ORBIT_DWELL_SECONDS,
+  initialPhase: stopIndexToPhase(initialOrbitIndex, orbitItems.length),
+  paused: true,
+  onStop(index) {
+    activateOrbitStop(index, { spark: true });
+  }
+});
 
 function showProgress(count, ratio = count / TOTAL_SLOTS) {
   const text = String(count);
@@ -399,6 +598,7 @@ function showProgress(count, ratio = count / TOTAL_SLOTS) {
 
 function finishReveal() {
   cancelAnimationFrame(countFrame);
+  revealing = false;
   sky.clearMeteors();
   for (const animation of entrance) animation.cancel();
   entrance = [];
@@ -409,7 +609,13 @@ function finishReveal() {
 // Choreographed reveal: orbital meteors arc in and ignite each portrait slice on impact.
 function reveal(replaying = false) {
   finishReveal();
-  if (!playing || !filled.length) return;
+  if (!playing || !filled.length) {
+    syncOrbitLoop({ delay: 0 });
+    return;
+  }
+  revealing = true;
+  if (previewSource === "auto") closePreview();
+  syncOrbitLoop();
 
   const bounds = wall.getBoundingClientRect();
   const cellSize = bounds.width / GRID_SIZE;
@@ -479,6 +685,8 @@ function reveal(replaying = false) {
       void progress.offsetWidth;
       progress.classList.add("is-complete");
       if (replaying) sound.playComplete();
+      revealing = false;
+      syncOrbitLoop({ delay: 380 });
     }
   }
   countFrame = requestAnimationFrame(count);
@@ -486,6 +694,7 @@ function reveal(replaying = false) {
 
 function syncSky() {
   sky.setRunning(playing && !document.hidden && !catalog.open && !detail.open);
+  syncOrbitLoop({ delay: 700 });
 }
 
 function setPlaying(enabled) {
@@ -496,6 +705,7 @@ function setPlaying(enabled) {
   if (!playing) {
     root.classList.remove("arriving");
     finishReveal();
+    if (previewSource === "auto") closePreview();
     for (const wave of activeRipples) wave.cancel();
     activeRipples.clear();
   }
@@ -508,6 +718,7 @@ function setArtwork(show) {
   wall.inert = show;
   root.classList.toggle("art-only", show);
   artwork.querySelector("span").textContent = show ? "显示图标" : "隐藏图标";
+  syncOrbitLoop({ delay: 500 });
 }
 
 // --- Magnetic star-dots & drag-through-fog wave physics ---
@@ -608,7 +819,6 @@ function triggerFogRipple(clientX, clientY, subtle = false) {
   }
 }
 
-let draggingFog = false;
 let lastSparkX = 0;
 let lastSparkY = 0;
 let lastWaveX = 0;
@@ -619,6 +829,7 @@ wall.addEventListener("pointerdown", event => {
   triggerFogRipple(event.clientX, event.clientY, false);
   if (event.pointerType !== "touch") {
     draggingFog = true;
+    syncOrbitLoop();
     lastSparkX = lastWaveX = event.clientX;
     lastSparkY = lastWaveY = event.clientY;
     try { wall.setPointerCapture(event.pointerId); } catch {}
@@ -661,6 +872,7 @@ function stopFogDrag(event) {
   if (event && wall.hasPointerCapture?.(event.pointerId)) {
     try { wall.releasePointerCapture(event.pointerId); } catch {}
   }
+  syncOrbitLoop({ delay: 900 });
 }
 
 wall.addEventListener("pointerup", stopFogDrag);
@@ -751,15 +963,38 @@ for (const dialog of [catalog, detail]) {
   });
 }
 
-preview.addEventListener("pointerenter", () => {
+preview.addEventListener("pointerenter", event => {
+  if (event.pointerType === "touch") return;
+  manualPreviewHover = true;
   clearTimeout(openTimer);
   clearTimeout(closeTimer);
+  syncOrbitLoop();
 });
-preview.addEventListener("pointerleave", () => {
-  if (!activeLink?.matches(":focus-visible")) closeSoon();
+preview.addEventListener("pointerleave", event => {
+  if (event.pointerType === "touch") return;
+  manualPreviewHover = false;
+  const wasManual = previewSource === "manual";
+  if (wasManual && !activeLink?.matches(":focus-visible")) closeSoon();
+  syncOrbitLoop({ delay: wasManual ? 1100 : 500 });
+});
+document.addEventListener("pointerleave", () => {
+  if (!manualTileHover && !manualPreviewHover) return;
+  manualTileHover = false;
+  manualPreviewHover = false;
+  const wasManual = previewSource === "manual";
+  if (wasManual && !activeLink?.matches(":focus-visible")) closeSoon();
+  syncOrbitLoop({ delay: wasManual ? 1100 : 500 });
 });
 document.addEventListener("keydown", event => {
-  if (event.key === "Escape") closePreview();
+  if (event.key !== "Escape") return;
+  const wasAuto = previewSource === "auto";
+  closePreview();
+  if (wasAuto && !orbitPaused) {
+    orbitPaused = true;
+    sky.setOrbitPaused(true);
+    sky.clearOrbitTarget();
+    syncOrbitLoop({ delay: 3200 });
+  }
 });
 window.addEventListener("scroll", () => positionPreview(false), { passive: true });
 window.addEventListener("resize", () => positionPreview(false));
