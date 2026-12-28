@@ -1,6 +1,6 @@
 # 百大计划 · 作品目录
 
-**24 / 100**　[返回 Codingendless](../README.md)
+**25 / 100**　[返回 Codingendless](../README.md)
 
 点击带链接的作品名打开网站或代码仓库，也可以直接看预览图。
 
@@ -41,6 +41,8 @@
 <p><img src="../public/assets/products/xhot.png" align="center" width="24" alt="">　<strong><a href="https://xhot.deeplorex.com">xHot</a></strong>　<a href="../public/assets/products/xhot-preview.webp">预览</a><br>从热点收集到选题、写稿、审稿和发布。</p>
 
 <p><img src="../public/assets/products/tanktick.png" align="center" width="24" alt="">　<strong><a href="https://tanktick.xyz">TankTick</a></strong>　<a href="../public/assets/products/tanktick-preview.webp">预览</a><br>把战术告诉 AI，让它写代码指挥坦克对战，再看回放调整策略。</p>
+
+<p><img src="../public/assets/products/kidletter.png" align="center" width="24" alt="">　<strong><a href="https://kidletter.app">KidLetter</a></strong>　<a href="../public/assets/products/kidletter-preview.webp">预览</a><br>回答六个关于家庭日常的问题，想象孩子长大后的样子，留一封将来一起读的信。</p>
 
 ## 桌面应用
 

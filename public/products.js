@@ -191,5 +191,13 @@ export const products = [
     "logo": "./assets/products/tanktick.png",
     "previewImage": "./assets/products/tanktick-preview.webp",
     "description": "把战术告诉 AI，让它写代码指挥坦克对战，再看回放调整策略。"
+  },
+  {
+    "name": "KidLetter",
+    "type": "web",
+    "url": "https://kidletter.app",
+    "logo": "./assets/products/kidletter.png",
+    "previewImage": "./assets/products/kidletter-preview.webp",
+    "description": "回答六个关于家庭日常的问题，想象孩子长大后的样子，留一封将来一起读的信。"
   }
 ];
