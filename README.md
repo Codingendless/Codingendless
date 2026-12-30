@@ -4,21 +4,21 @@
 
 你好，我是 **Codingendless**。我把头像分成 100 格，每上线一款产品，就随机揭开一格。上面的星图记录着「百大计划」的进度。
 
-我喜欢从一个小问题开始写代码。几百个同姓的人，能不能用各自的头像拼出一个姓？今天终于收拾好了书桌，值不值得一枚徽章？
+我喜欢从一个小问题开始写代码。分散在不同 AI 工具里的开发对话，能不能收拢成一条清晰的主线？回答几个家庭日常问题，能不能替孩子写一封长大后一起读的信？
 
 <table>
   <tr>
     <td width="50%" valign="top">
-      <a href="https://baijia.deeplorex.com/"><img src="public/assets/products/fname-preview.webp" width="100%" alt="姓氏拼图的百家姓选择页"></a>
+      <a href="https://seshone.com/"><img src="public/assets/products/seshone-preview.webp" width="100%" alt="Seshone 的双栏桌面工作区"></a>
       <br>
-      <strong><a href="https://baijia.deeplorex.com/">姓氏拼图 ↗</a></strong>
-      <p>选一个姓，放上你的头像。每来一个人，这个字就多一个像素。</p>
+      <strong><a href="https://seshone.com/">Seshone ↗</a></strong>
+      <p>把分散在多款 AI 工具里的开发对话收拢成项目主线，一眼看清做成什么、卡在哪里。</p>
     </td>
     <td width="50%" valign="top">
-      <a href="https://pin.deeplorex.com/"><img src="public/assets/products/pingrown-preview.webp" width="100%" alt="一枚成就的今日表扬单"></a>
+      <a href="https://kidletter.app/"><img src="public/assets/products/kidletter-preview.webp" width="100%" alt="KidLetter 首页"></a>
       <br>
-      <strong><a href="https://pin.deeplorex.com/">一枚成就 ↗</a></strong>
-      <p>写下今天做成的一件小事，给自己颁一枚专属徽章。</p>
+      <strong><a href="https://kidletter.app/">KidLetter ↗</a></strong>
+      <p>回答六个关于家庭日常的问题，想象孩子长大后的样子，留一封将来一起读的信。</p>
     </td>
   </tr>
 </table>
