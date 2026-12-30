@@ -1,3 +1,11 @@
+import {
+  LANG_STORAGE_KEY,
+  messages,
+  platformLabel,
+  productDescription,
+  productName,
+  resolveLocale
+} from "./i18n.js";
 import { buildOrbitOrder, shouldPauseOrbit, stopIndexToPhase } from "./orbit-loop.js";
 import { exampleLogo, products } from "./product-feed.js";
 import { GRID_SIZE, TOTAL_SLOTS, revealOrder } from "./reveal-order.js";
@@ -19,12 +27,47 @@ const catalog = document.querySelector("#catalog");
 const detail = document.querySelector("#product-detail");
 const replay = document.querySelector("#replay");
 const artwork = document.querySelector("#artwork");
+const langToggle = document.querySelector("#lang-toggle");
 const soundToggle = document.querySelector("#sound-toggle");
+const catalogOpenButton = document.querySelector("#catalog-open");
+const brandLink = document.querySelector(".brand");
+const metaDescription = document.querySelector('meta[name="description"]');
+const headingText = document.querySelector("#project-title .heading-text");
+const headingSubtitle = document.querySelector(".heading p");
+const isStarterDemo = new URLSearchParams(location.search).get("demo") === "starter";
 const reduced = matchMedia("(prefers-reduced-motion: reduce)");
 const pointerPreview = matchMedia("(min-width: 701px) and (hover: hover) and (pointer: fine)");
 const keyboardPreview = matchMedia("(min-width: 701px)");
 
 const sound = createSound();
+
+function readStoredLang() {
+  try {
+    return localStorage.getItem(LANG_STORAGE_KEY) ?? "";
+  } catch {
+    return "";
+  }
+}
+
+function writeStoredLang(value) {
+  try {
+    localStorage.setItem(LANG_STORAGE_KEY, value);
+  } catch {
+    // Ignore storage quota or privacy mode errors.
+  }
+}
+
+let lang = resolveLocale({
+  search: location.search,
+  stored: readStoredLang(),
+  languages: navigator.languages?.length ? navigator.languages : [navigator.language].filter(Boolean)
+});
+let activePreviewData = null;
+let activeDetailData = null;
+
+function t() {
+  return messages[lang];
+}
 
 let activeLink;
 let openTimer;
@@ -100,10 +143,12 @@ function waitForImage(image, timeoutMs = 4500) {
 }
 
 function showPreviewImage(container, product, src) {
+  const name = productName(product, lang);
+  const copy = t();
   const image = new Image();
-  image.alt = product.name + "预览";
+  image.alt = copy.previewAlt(name);
   image.addEventListener("error", () => {
-    if (container.contains(image)) previewMessage("预览图暂时无法加载", container);
+    if (container.contains(image)) previewMessage(copy.previewLoadFailed, container);
   }, { once: true });
   const waits = [waitForImage(image)];
   image.src = src;
@@ -117,44 +162,65 @@ function showPreviewImage(container, product, src) {
   link.href = codeUrl.href;
   link.target = "_blank";
   link.rel = "noopener";
-  link.title = "查看小程序码原图";
+  link.title = copy.miniProgramTitle;
   if (container === media) link.tabIndex = -1;
   const code = new Image();
-  code.alt = product.name + "小程序码";
+  code.alt = copy.miniProgramAlt(name);
   code.addEventListener("error", () => link.remove(), { once: true });
   waits.push(waitForImage(code, 2500));
   code.src = codeUrl.href;
   const caption = document.createElement("span");
-  caption.textContent = "微信扫一扫";
+  caption.textContent = copy.miniProgramCaption;
   link.append(code, caption);
   container.append(link);
   return Promise.all(waits).then(() => true);
 }
 
-function showPreviewMedia(card, product, address) {
-  const container = card.querySelector(".preview-media, .detail-media");
+function updateMiniProgramText(container, product) {
+  const link = container.querySelector(".mini-program-code");
+  if (!link) return;
+  const copy = t();
+  link.title = copy.miniProgramTitle;
+  const code = link.querySelector("img");
+  if (code) code.alt = copy.miniProgramAlt(productName(product, lang));
+  const caption = link.querySelector("span");
+  if (caption) caption.textContent = copy.miniProgramCaption;
+}
+
+function updateOpenLink(card, product, address) {
   const open = card.querySelector(".preview-open");
   const website = product.type === "web" && address;
   open.hidden = !website;
   if (website) {
     open.href = address.href;
-    open.setAttribute("aria-label", "在新标签页打开" + product.name);
+    open.setAttribute("aria-label", t().openInNewTab(productName(product, lang)));
   } else {
     open.removeAttribute("href");
     open.removeAttribute("aria-label");
   }
+  return website;
+}
+
+function showPreviewMedia(card, product, address) {
+  const container = card.querySelector(".preview-media, .detail-media");
+  const website = updateOpenLink(card, product, address);
+  const name = productName(product, lang);
+  const copy = t();
 
   const imageUrl = httpUrl(product.previewImage);
   if (website) {
     // The API indexes the catalog, not the randomly assigned cell on the wall.
     const slot = /^https?:\/\//i.test(product.url.trim()) ? products.indexOf(product) + 1 : null;
     const destination = httpUrl(product.previewUrl) ?? address;
-    return showWebsitePreview(container, product.name, slot, imageUrl?.href, destination);
+    return showWebsitePreview(container, name, slot, imageUrl?.href, destination, {
+      previewAlt: copy.previewAlt(name),
+      homepageTitle: copy.homepageTitle(name)
+    });
   }
   if (imageUrl) {
     return showPreviewImage(container, product, imageUrl.href);
   }
-  previewMessage("首页截图待补充", container);
+  previewMessage(copy.previewMissing, container);
   return Promise.resolve(true);
 }
 
@@ -171,6 +237,7 @@ function closePreview() {
   releaseOrbitLoadHold();
   activeLink?.classList.remove("is-active");
   activeLink = undefined;
+  activePreviewData = null;
   previewSource = null;
   if (previewOpen) {
     previewOpen = false;
@@ -250,9 +317,21 @@ function positionPreview(glide = false) {
 }
 
 function platformName(product) {
-  if (product.platform) return product.platform;
-  if (product.type === "app" && product.miniProgramCode) return "微信小程序";
-  return product.type === "app" ? "App" : "Web";
+  return platformLabel(product, lang);
+}
+
+function updatePreviewHeader(product, address) {
+  preview.querySelector(".preview-title").textContent = productName(product, lang);
+  preview.querySelector(".preview-address").textContent = product.exampleAddress ??
+    (address ? address.host + (address.pathname === "/" ? "" : address.pathname) : t().clickToViewFull);
+  const platform = preview.querySelector(".preview-platform");
+  platform.hidden = product.type === "web" && Boolean(address);
+  platform.textContent = platformName(product);
+}
+
+function updateDetailText(product, address) {
+  detail.querySelector("h2").textContent = productName(product, lang);
+  detail.querySelector("p").textContent = productDescription(product, lang) || address?.host || t().platformPreview(platformName(product));
 }
 
 function openPreview(link, product, address, source = "manual") {
@@ -269,6 +348,7 @@ function openPreview(link, product, address, source = "manual") {
   if (source === "manual") releaseOrbitLoadHold();
   const wasOpen = previewOpen;
   previewSource = source;
+  activePreviewData = { product, address };
   activeLink?.classList.remove("is-active");
   activeLink = link;
   activeLink.classList.add("is-active");
@@ -280,12 +360,7 @@ function openPreview(link, product, address, source = "manual") {
   }
 
   preview.classList.toggle("app", product.type === "app" && !product.landscape);
-  preview.querySelector(".preview-title").textContent = product.name;
-  preview.querySelector(".preview-address").textContent = product.exampleAddress ??
-    (address ? address.host + (address.pathname === "/" ? "" : address.pathname) : "点击查看大图");
-  const platform = preview.querySelector(".preview-platform");
-  platform.hidden = product.type === "web" && Boolean(address);
-  platform.textContent = platformName(product);
+  updatePreviewHeader(product, address);
   preview.querySelector(".preview-brand").replaceChildren(makeLogo(product));
   const mediaLoaded = showPreviewMedia(preview, product, address);
 
@@ -302,9 +377,9 @@ function openPreview(link, product, address, source = "manual") {
 
 function showDetail(product, address) {
   closePreview();
+  activeDetailData = { product, address };
   detail.querySelector(".preview-brand").replaceChildren(makeLogo(product));
-  detail.querySelector("h2").textContent = product.name;
-  detail.querySelector("p").textContent = product.description || address?.host || platformName(product) + " 预览";
+  updateDetailText(product, address);
   detail.classList.toggle("portrait", product.type === "app" && !product.landscape);
   detail.showModal();
   showPreviewMedia(detail, product, address);
@@ -339,7 +414,7 @@ function productLink(product, address, onWall = false) {
 function makeLink(product, address) {
   const link = productLink(product, address, true);
   link.className = "slot lit";
-  link.setAttribute("aria-label", product.name);
+  link.setAttribute("aria-label", productName(product, lang));
   const logo = makeLogo(product);
   link.append(logo);
 
@@ -717,7 +792,7 @@ function setArtwork(show) {
   finishReveal();
   wall.inert = show;
   root.classList.toggle("art-only", show);
-  artwork.querySelector("span").textContent = show ? "显示图标" : "隐藏图标";
+  artwork.querySelector("span").textContent = show ? t().showIcons : t().hideIcons;
   syncOrbitLoop({ delay: 500 });
 }
 
@@ -881,12 +956,92 @@ wall.addEventListener("pointerleave", () => {
   clearMagneticDots();
 });
 
+function updateSoundButton(on = soundToggle?.getAttribute("aria-pressed") === "true") {
+  if (!soundToggle) return;
+  const label = on ? t().soundOn : t().soundOff;
+  soundToggle.setAttribute("aria-label", label);
+  soundToggle.title = label;
+}
+
+function applyLanguage(nextLang, { persist = false } = {}) {
+  lang = nextLang === "en" ? "en" : "zh";
+  const copy = t();
+  root.lang = copy.htmlLang;
+  document.title = isStarterDemo ? copy.starterTitle : copy.title;
+  metaDescription?.setAttribute("content", copy.metaDescription);
+
+  if (persist) {
+    writeStoredLang(lang);
+    const params = new URLSearchParams(location.search);
+    if (params.has("lang")) {
+      params.set("lang", lang);
+      const query = params.toString();
+      history.replaceState(null, "", location.pathname + (query ? "?" + query : "") + location.hash);
+    }
+  }
+
+  brandLink?.setAttribute("aria-label", copy.brandAria);
+  if (langToggle) {
+    langToggle.textContent = copy.langSwitchText;
+    langToggle.setAttribute("aria-label", copy.langSwitchLabel);
+    langToggle.title = copy.langSwitchLabel;
+  }
+  updateSoundButton();
+  catalogOpenButton.querySelector(".label").textContent = copy.catalogButton;
+  headingText.textContent = copy.headingTitle;
+  headingSubtitle.textContent = copy.headingSubtitle;
+  wall.setAttribute("aria-label", copy.wallAria);
+  replay.querySelector(".label").textContent = copy.replay;
+  progress.setAttribute("aria-label", copy.progressAria);
+  artwork.querySelector("span").textContent = wall.inert ? copy.showIcons : copy.hideIcons;
+
+  catalog.querySelector("#catalog-title").textContent = copy.catalogTitle;
+  catalog.querySelector("button").setAttribute("aria-label", copy.closeCatalog);
+  catalog.querySelector(".empty-catalog").textContent = copy.emptyCatalog;
+  detail.querySelector("button").setAttribute("aria-label", copy.closePreview);
+
+  for (const [slot, { product }] of assigned.entries()) {
+    wall.children[slot].setAttribute("aria-label", productName(product, lang));
+  }
+
+  catalog.querySelector("ol").replaceChildren();
+  if (catalog.open) populateCatalog();
+
+  if (previewOpen && activePreviewData) {
+    const { product, address } = activePreviewData;
+    updatePreviewHeader(product, address);
+    updateOpenLink(preview, product, address);
+    updateMiniProgramText(media, product);
+    const img = media.querySelector("img");
+    if (img) img.alt = copy.previewAlt(productName(product, lang));
+    const iframe = media.querySelector("iframe");
+    if (iframe) iframe.title = copy.homepageTitle(productName(product, lang));
+    positionPreview(false);
+  }
+
+  if (detail.open && activeDetailData) {
+    const { product, address } = activeDetailData;
+    updateDetailText(product, address);
+    updateOpenLink(detail, product, address);
+    const detailMedia = detail.querySelector(".detail-media");
+    updateMiniProgramText(detailMedia, product);
+    const img = detailMedia.querySelector("img");
+    if (img) img.alt = copy.previewAlt(productName(product, lang));
+    const iframe = detailMedia.querySelector("iframe");
+    if (iframe) iframe.title = copy.homepageTitle(productName(product, lang));
+  }
+}
+
+langToggle?.addEventListener("click", () => {
+  sound.playUi("tap");
+  applyLanguage(lang === "zh" ? "en" : "zh", { persist: true });
+});
+
 // Sound toggle button
 soundToggle?.addEventListener("click", () => {
   const on = sound.toggle();
   soundToggle.setAttribute("aria-pressed", String(on));
-  soundToggle.setAttribute("aria-label", on ? "关闭星铃音效" : "开启星铃音效");
-  soundToggle.title = on ? "关闭星铃音效" : "开启星铃音效";
+  updateSoundButton(on);
   soundToggle.querySelector("use").setAttribute("href", on ? "#sound-on" : "#sound-off");
 });
 
@@ -908,6 +1063,7 @@ replay.addEventListener("click", () => {
 });
 
 setPlaying(!reduced.matches);
+applyLanguage(lang);
 if (playing) root.classList.add("arriving");
 reveal();
 
@@ -925,7 +1081,7 @@ function populateCatalog() {
     link.dataset.number = String(position + 1).padStart(2, "0");
     const title = document.createElement("span");
     title.className = "name";
-    title.textContent = product.name;
+    title.textContent = productName(product, lang);
     const platform = document.createElement("span");
     platform.className = "preview-platform";
     platform.textContent = platformName(product);
@@ -951,7 +1107,10 @@ document.querySelector("#catalog-open").addEventListener("click", () => {
 for (const dialog of [catalog, detail]) {
   dialog.querySelector("button").addEventListener("click", () => dialog.close());
   dialog.addEventListener("close", () => {
-    if (dialog === detail && !detail.open) detail.querySelector(".detail-media").replaceChildren();
+    if (dialog === detail && !detail.open) {
+      activeDetailData = null;
+      detail.querySelector(".detail-media").replaceChildren();
+    }
     sound.playUi("close");
     syncSky();
   });

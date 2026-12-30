@@ -1,6 +1,6 @@
 # Codingendless 开发指南
 
-[返回个人主页](../README.md) · [浏览作品](products.md)
+**中文** · [English](development.en.md) · [返回个人主页](../README.md) · [浏览作品](products.md)
 
 ## 本地预览
 
@@ -30,6 +30,8 @@
 
 光轨和星尘由 `public/sky.js` 绘制。[背景与生成提示词](nightfall.md)。
 
+网站支持中英文双语：页面右上角可一键切换语言并记忆偏好，也可通过 `?lang=zh` 或 `?lang=en` 直接指定语言。产品英文名称与简介保存在 `public/products.js` 的 `nameEn` 和 `descriptionEn` 字段中。
+
 ## 管理产品
 
 运行 `npm run admin`，打开 [本地产品管理页](http://127.0.0.1:4175/admin/)。填写名称和产品类型，上传 Logo。App 和未填网址的 Web 必须上传预览图，有网址的 Web 可选填备用截图。支持 PNG、JPG 和 WebP。
@@ -44,6 +46,6 @@ TornPick 的原位保留为已停运记录，不计入进度。正式构建不�
 
 ## 更新 GitHub 个人主页
 
-运行 `npm run profile`，从 `public/products.js` 更新 [星图](profile.svg) 和 [作品目录](products.md)。它们和产品墙使用同一套随机格子位置。提交产品改动时，一起提交这两个文件。
+运行 `npm run profile`，从 `public/products.js` 同步更新中英文[星图](profile.svg)（[English](profile.en.svg)）和[作品目录](products.md)（[English](products.en.md)）。它们和产品墙使用同一套随机格子位置。提交产品改动时，一起提交这四个文件。
 
-首页精选作品的文案和链接保留在 [README.md](../README.md) 里，可以单独编辑。
+首页精选作品的文案和链接保留在 [README.md](../README.md) 和 [README.en.md](../README.en.md) 里，可以单独编辑。

@@ -1,5 +1,7 @@
 [![Codingendless · 百大计划，点击星图浏览全部作品](docs/profile.svg)](docs/products.md)
 
+<p align="right"><strong>中文</strong> · <a href="README.en.md">English</a> · <a href="https://codingendless.com/?lang=zh">codingendless.com ↗</a></p>
+
 ## 我在用 100 款产品拼一张自画像
 
 你好，我是 **Codingendless**。我把头像分成 100 格，每上线一款产品，就随机揭开一格。上面的星图记录着「百大计划」的进度。
@@ -23,7 +25,7 @@
   </tr>
 </table>
 
-**[浏览全部作品 →](docs/products.md)**
+**[浏览全部作品 →](docs/products.md)** · **[打开互动产品墙 →](https://codingendless.com/?lang=zh)**
 
 ## 桌面工具 · 神兵系列
 

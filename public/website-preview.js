@@ -9,10 +9,10 @@ async function openGraphImage(slot) {
   }
 }
 
-function loadImage(src, name) {
+function loadImage(src, altText) {
   return new Promise(resolve => {
     const image = new Image();
-    image.alt = name + "预览";
+    image.alt = altText;
     image.referrerPolicy = "no-referrer";
     const timeout = setTimeout(() => {
       image.removeAttribute("src");
@@ -34,7 +34,9 @@ const frameSizes = new ResizeObserver(entries => {
   }
 });
 
-export async function showWebsitePreview(container, name, slot, screenshot, destination) {
+export async function showWebsitePreview(container, name, slot, screenshot, destination, labels = {}) {
+  const previewAlt = labels.previewAlt ?? name + "预览";
+  const homepageTitle = labels.homepageTitle ?? name + "首页";
   // Each preview owns its own element. A late response cannot overwrite a newer card.
   frameSizes.unobserve(container);
   const view = document.createElement("div");
@@ -46,7 +48,7 @@ export async function showWebsitePreview(container, name, slot, screenshot, dest
   for (const src of [shared, screenshot]) {
     if (!view.isConnected) return false;
     if (!src) continue;
-    const image = await loadImage(src, name);
+    const image = await loadImage(src, previewAlt);
     if (image) {
       if (!view.isConnected) return false;
       view.replaceChildren(image);
@@ -58,7 +60,7 @@ export async function showWebsitePreview(container, name, slot, screenshot, dest
   if (!view.isConnected) return false;
   const frame = document.createElement("iframe");
   frame.src = destination.href;
-  frame.title = name + "首页";
+  frame.title = homepageTitle;
   frame.width = 720;
   frame.height = 440;
   frame.tabIndex = -1;

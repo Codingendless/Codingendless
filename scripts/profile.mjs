@@ -1,4 +1,5 @@
 import { readFile, writeFile } from "node:fs/promises";
+import { platformLabel, productDescription, productName } from "../public/i18n.js";
 import { products } from "../public/products.js";
 import { GRID_SIZE, TOTAL_SLOTS, revealOrder } from "../public/reveal-order.js";
 import { randomStream } from "../public/random.js";
@@ -7,11 +8,10 @@ const docs = new URL("../docs/", import.meta.url);
 const active = products.flatMap((product, index) =>
   product && product.published !== false ? [{ ...product, slot: revealOrder[index] }] : []
 );
-const random = randomStream(7801);
 const round = Math.round;
 
 // Group the small stars and reflections into paths to keep the SVG light.
-function sky(density, size) {
+function sky(random, density, size) {
   let path = "";
   for (let i = 0; i < density; i++) {
     path += `M${round(random() * 1200)} ${round(random() * 285)}h${size}`;
@@ -19,7 +19,7 @@ function sky(density, size) {
   return path;
 }
 
-function ridge(anchors, roughness) {
+function ridge(random, anchors, roughness) {
   const points = [];
   function slope(x, y, x2, y2) {
     if (x2 - x < 5) {
@@ -35,7 +35,7 @@ function ridge(anchors, roughness) {
   return "M0 292L" + points.join(" ") + " 1200," + anchors.at(-1)[1] + "V292Z";
 }
 
-function reflection() {
+function reflection(random) {
   let d = "";
   for (let i = 0; i < 110; i++) {
     const y = random() * 48;
@@ -53,9 +53,24 @@ const lights = active.map(({ slot }, i) => {
   return `      <use href="#lit" x="${x}" y="${y}" style="animation-delay:-${(i * 1.7 % 5).toFixed(1)}s"/>`;
 }).join("\n");
 
-const banner = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 340" width="1200" height="340" role="img" aria-labelledby="title desc">
-  <title id="title">Codingendless · 百大计划</title>
-  <desc id="desc">星空下的十乘十方格中，已有 ${active.length} 颗星亮起，每一颗代表一款产品。</desc>
+function renderBanner(lang) {
+  const random = randomStream(7801);
+  const en = lang === "en";
+  const title = en ? "Codingendless · Project 100" : "Codingendless · 百大计划";
+  const desc = en
+    ? `${active.length} of ${TOTAL_SLOTS} stars are lit on a 10×10 grid under the night sky, each representing one shipped product.`
+    : `星空下的十乘十方格中，已有 ${active.length} 颗星亮起，每一颗代表一款产品。`;
+  const subtitle = en
+    ? `    <text x="91" y="216" font-size="23" letter-spacing="3.5" fill="#ebd9b5" font-family="Georgia, 'Times New Roman', serif">PROJECT 100</text>
+    <path d="M306 206h46m24 0h46" stroke="#fdcc81" opacity=".72"/>
+    <use href="#lit" transform="translate(364 206) scale(.9)"/>`
+    : `    <text x="91" y="218" font-size="32" letter-spacing="9" fill="#ebd9b5" font-family="STSong, SimSun, 'Noto Serif CJK SC', serif">百大计划</text>
+    <path d="M280 206h58m24 0h58" stroke="#fdcc81" opacity=".72"/>
+    <use href="#lit" transform="translate(350 206) scale(.9)"/>`;
+
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 340" width="1200" height="340" role="img" aria-labelledby="title desc">
+  <title id="title">${title}</title>
+  <desc id="desc">${desc}</desc>
   <style>
     .serif { font-family: Georgia, "Times New Roman", serif; fill: #fff0ce }
     @media (prefers-reduced-motion: no-preference) {
@@ -105,8 +120,8 @@ const banner = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 340" w
     <rect width="1200" height="340" fill="url(#night)"/>
     <ellipse cx="597" cy="299" rx="720" ry="183" fill="url(#horizon)"/>
     <g stroke-linecap="round" fill="none">
-      <path stroke="#accce4" opacity=".46" d="${sky(335, .4)}"/>
-      <path stroke="#efdfb3" opacity=".72" stroke-width="1.5" d="${sky(98, .6)}"/>
+      <path stroke="#accce4" opacity=".46" d="${sky(random, 335, .4)}"/>
+      <path stroke="#efdfb3" opacity=".72" stroke-width="1.5" d="${sky(random, 98, .6)}"/>
     </g>
     <g opacity=".78">
       <use href="#lit" transform="translate(86 56) scale(.7)"/>
@@ -115,11 +130,11 @@ const banner = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 340" w
       <use href="#lit" transform="translate(1137 54) scale(.58)"/>
       <use href="#lit" transform="translate(298 230) scale(.58)"/>
     </g>
-    <path fill="#1a4054" opacity=".78" d="${ridge([[0,184],[104,231],[201,217],[306,239],[405,233],[486,263],[554,255],[637,277],[768,218],[880,241],[1050,202],[1200,144]], 2.7)}"/>
-    <path fill="#0c293d" d="${ridge([[0,173],[124,266],[236,250],[344,281],[389,270],[501,289],[644,282],[753,253],[855,277],[961,246],[1100,259],[1200,187]], 2.3)}"/>
-    <path fill="#061927" d="${ridge([[0,217],[99,268],[146,260],[244,291],[426,285],[509,292],[610,291],[702,279],[788,288],[919,262],[1041,283],[1200,221]], 1.5)}"/>
+    <path fill="#1a4054" opacity=".78" d="${ridge(random, [[0,184],[104,231],[201,217],[306,239],[405,233],[486,263],[554,255],[637,277],[768,218],[880,241],[1050,202],[1200,144]], 2.7)}"/>
+    <path fill="#0c293d" d="${ridge(random, [[0,173],[124,266],[236,250],[344,281],[389,270],[501,289],[644,282],[753,253],[855,277],[961,246],[1100,259],[1200,187]], 2.3)}"/>
+    <path fill="#061927" d="${ridge(random, [[0,217],[99,268],[146,260],[244,291],[426,285],[509,292],[610,291],[702,279],[788,288],[919,262],[1041,283],[1200,221]], 1.5)}"/>
     <rect y="292" width="1200" height="48" fill="url(#water)"/>
-    <path fill="none" stroke="#fbc371" opacity=".25" d="${reflection()}"/>
+    <path fill="none" stroke="#fbc371" opacity=".25" d="${reflection(random)}"/>
     <path fill="#051321" d="M0 273Q104 283 263 297L128 303 367 316 276 330 450 340H0ZM1200 263 1002 302 1128 307 916 329 796 340H1200Z"/>
     <g transform="translate(927 168) rotate(-14)" fill="none" stroke="url(#orbit)">
       <use href="#ring" stroke-width="10" opacity=".33" filter="url(#glow)"/>
@@ -140,13 +155,12 @@ ${lights}
     </g>
     <g transform="translate(77 87) scale(1.25)">${logo}</g>
     <text class="serif" x="177" y="151" font-size="84" letter-spacing="-3">Codingendless</text>
-    <text x="91" y="218" font-size="32" letter-spacing="9" fill="#ebd9b5" font-family="STSong, SimSun, 'Noto Serif CJK SC', serif">百大计划</text>
-    <path d="M280 206h58m24 0h58" stroke="#fdcc81" opacity=".72"/>
-    <use href="#lit" transform="translate(350 206) scale(.9)"/>
+${subtitle}
     <text class="serif" x="453" y="220" font-size="44">${active.length}<tspan fill="#a4b6bc" font-size="29"> / ${TOTAL_SLOTS}</tspan></text>
   </g>
 </svg>
 `;
+}
 
 // Render a browsable index without requiring a deployed site.
 const summary = new Map([
@@ -170,6 +184,27 @@ const summary = new Map([
   ["湛卢 · Zhanlu", "在 Windows 上读 PDF、整理页面、识别扫描件。"]
 ]);
 
+const summaryEn = new Map([
+  ["内容标检 · LabelCheck", "Inspect AI-generated content labels in images, videos, and text right in your browser."],
+  ["幻镜 · Auremuse", "Pick a visual style you like and try the same look on your own photos."],
+  ["烧词 · BurnToken", "Exclusive buyout product ideas and technical blueprints for indie developers."],
+  ["纯钧 · Chunjun", "Batch compress, crop, and convert images locally with before-export previews."],
+  ["赢赛", "Discover startup competitions and grants, and check eligibility and application materials."],
+  ["姓氏拼图", "Team up with people who share your surname to form it together out of avatars."],
+  ["知行 · Foreday", "Connect people, tasks, and timelines to track the next step in work and life."],
+  ["ItsMe.now", "Create time-limited interactive web pages powered by AI."],
+  ["拾刻家书 · KinLetter", "Turn family voices, photos, and memories into digital keepsake letters."],
+  ["拾刻听劝 · Lavish", "Track both impulse purchases and the moments you resisted spending."],
+  ["字灵大陆 · Literal Atlas", "Explore provincial geography and culture through literal translations of place names."],
+  ["一枚成就 · PinGrown", "Mint one small win from today into a collectible badge."],
+  ["龙盾 · Loongdun", "Store passwords and API keys locally while tracking where each key is used."],
+  ["领鸡蛋 · VibeBoon", "Find limited-time deals on model credits, cloud services, and dev tools."],
+  ["星火场 · VibeEmber", "Launch your new product, find early testers, and gather real feedback."],
+  ["VibeTrash.lol", "Showcase and roast funny AI-built flops and misfires."],
+  ["xHot", "Go from trend monitoring to topic selection, drafting, review, and publishing."],
+  ["湛卢 · Zhanlu", "Read PDFs, organize pages, and OCR scanned documents on Windows."]
+]);
+
 function link(target) {
   if (/^https?:\/\//i.test(target)) return target;
   return "../public/" + target.replace(/^\.?\//, "");
@@ -180,30 +215,51 @@ function escape(text) {
     .replaceAll('"', "&quot;").replace(/[\r\n]+/g, " ");
 }
 
-function row(product) {
-  const { name, logo, url, previewImage, miniProgramCode } = product;
+function row(product, lang) {
+  const en = lang === "en";
+  const { logo, url, previewImage, miniProgramCode } = product;
+  const name = productName(product, lang);
   const icon = `<img src="${escape(link(logo))}" align="center" width="24" alt="">`;
   const title = url ? `<a href="${escape(link(url))}">${escape(name)}</a>` : escape(name);
-  const preview = previewImage ? `　<a href="${escape(link(previewImage))}">预览</a>` : "";
-  const code = miniProgramCode ? `　<a href="${escape(link(miniProgramCode))}">小程序码</a>` : "";
-  const description = product.description || summary.get(name) || product.platform || (product.type === "web" ? "网页" : "应用");
+  const previewText = en ? "Preview" : "预览";
+  const codeText = en ? "Mini Program QR" : "小程序码";
+  const sep = en ? " · " : "　";
+  const preview = previewImage ? `${sep}<a href="${escape(link(previewImage))}">${previewText}</a>` : "";
+  const code = miniProgramCode ? `${sep}<a href="${escape(link(miniProgramCode))}">${codeText}</a>` : "";
+  const fallbackMap = en ? summaryEn : summary;
+  const description = productDescription(product, lang) || fallbackMap.get(product.name) || platformLabel(product, lang);
   return `<p>${icon}　<strong>${title}</strong>${preview}${code}<br>${escape(description)}</p>`;
 }
 
-const sections = [
-  ["网页", active.filter(p => p.type === "web")],
-  ["桌面应用", active.filter(p => p.type === "app" && p.platform === "桌面应用")],
-  ["小程序与其他应用", active.filter(p => p.type === "app" && p.platform !== "桌面应用")]
-];
-const gallery = [
-  "# 百大计划 · 作品目录",
-  `**${active.length} / ${TOTAL_SLOTS}**　[返回 Codingendless](../README.md)`,
-  "点击带链接的作品名打开网站或代码仓库，也可以直接看预览图。",
-  ...sections.filter(([, items]) => items.length).map(([title, items]) =>
-    ["## " + title, ...items.map(row)].join("\n\n")
-  )
-].join("\n\n") + "\n";
+function renderGallery(lang) {
+  const en = lang === "en";
+  const sections = [
+    [en ? "Web" : "网页", active.filter(p => p.type === "web")],
+    [en ? "Desktop Apps" : "桌面应用", active.filter(p => p.type === "app" && p.platform === "桌面应用")],
+    [en ? "Mini Programs & Other Apps" : "小程序与其他应用", active.filter(p => p.type === "app" && p.platform !== "桌面应用")]
+  ];
+  const header = en
+    ? [
+        "# Project 100 · Product Index",
+        `**${active.length} / ${TOTAL_SLOTS}** · [中文](products.md) · **English** · [Back to Codingendless](../README.en.md) · [Interactive Wall ↗](https://codingendless.com/?lang=en)`,
+        "Click any linked product name to open its website or repository, or view the preview image directly."
+      ]
+    : [
+        "# 百大计划 · 作品目录",
+        `**${active.length} / ${TOTAL_SLOTS}** · **中文** · [English](products.en.md) · [返回 Codingendless](../README.md) · [互动产品墙 ↗](https://codingendless.com/?lang=zh)`,
+        "点击带链接的作品名打开网站或代码仓库，也可以直接看预览图。"
+      ];
 
-await writeFile(new URL("profile.svg", docs), banner);
-await writeFile(new URL("products.md", docs), gallery);
-console.log(`Updated GitHub profile and product index (${active.length}/${TOTAL_SLOTS}).`);
+  return [
+    ...header,
+    ...sections.filter(([, items]) => items.length).map(([title, items]) =>
+      ["## " + title, ...items.map(item => row(item, lang))].join("\n\n")
+    )
+  ].join("\n\n") + "\n";
+}
+
+await writeFile(new URL("profile.svg", docs), renderBanner("zh"));
+await writeFile(new URL("profile.en.svg", docs), renderBanner("en"));
+await writeFile(new URL("products.md", docs), renderGallery("zh"));
+await writeFile(new URL("products.en.md", docs), renderGallery("en"));
+console.log(`Updated bilingual GitHub profile and product index (${active.length}/${TOTAL_SLOTS}).`);

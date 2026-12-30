@@ -124,6 +124,18 @@ button:active { transform: scale(.96); }
   transition: transform 280ms var(--ease), filter 280ms ease;
 }
 
+#lang-toggle {
+  min-width: 36px;
+  min-height: 36px;
+  padding-inline: 10px;
+  border-radius: 999px;
+  border: 1px solid #f8d4982e;
+  background-color: #06182570;
+  color: var(--muted);
+  font: 500 12px/1 var(--ui);
+  letter-spacing: .04em;
+}
+
 #sound-toggle {
   width: 36px;
   min-height: 36px;
@@ -944,6 +956,7 @@ h2 { margin: 0; font: 600 22px/1.5 var(--serif); letter-spacing: .08em; }
 @media (hover: hover) and (pointer: fine) {
   .brand:hover .brand-icon { transform: scale(1.06); filter: drop-shadow(0 0 14px #ffbb5766); }
   button:hover { color: var(--amber); }
+  #lang-toggle:hover { background-color: #f8d49814; border-color: #f8d4985e; }
   .icon-button:hover { background-color: #e6d8b918; }
   #catalog-open:hover { background-color: #e6d8b912; }
   .controls button:hover { background-color: #e6d8b910; }
@@ -971,6 +984,7 @@ h2 { margin: 0; font: 600 22px/1.5 var(--serif); letter-spacing: .08em; }
   .top { top: 18px; }
   .portrait-stage { padding: 82px 0 26px; }
   h1 { font-size: clamp(32px, 7vw, 48px); }
+  :lang(en) h1 { font-size: clamp(28px, 6.4vw, 44px); }
 }
 @media (max-width: 600px) {
   :root { --side: min(100vw - 42px, max(340px, 59svh)); }
@@ -979,6 +993,7 @@ h2 { margin: 0; font: 600 22px/1.5 var(--serif); letter-spacing: .08em; }
   .top-actions { gap: 4px; }
   .brand { font-size: clamp(17px, 5.3vw, 22px); gap: 7px; }
   .brand-icon { width: 30px; }
+  #lang-toggle { min-width: 32px; min-height: 32px; padding-inline: 8px; font-size: 11px; }
   #sound-toggle { width: 32px; min-height: 32px; }
   #sound-toggle svg { width: 16px; }
   #catalog-open { font-size: 12px; gap: 6px; padding-inline: 6px; }
@@ -1007,6 +1022,7 @@ h2 { margin: 0; font: 600 22px/1.5 var(--serif); letter-spacing: .08em; }
   :root { --side: min(100vw - 42px, max(270px, 100svh - 278px)); }
   .portrait-stage { padding-block: 72px 25px; }
   h1 { font-size: 34px; }
+  :lang(en) h1 { font-size: 30px; }
   .heading { margin-bottom: 26px; }
   .controls { margin-top: 27px; }
 }
@@ -1018,6 +1034,7 @@ h2 { margin: 0; font: 600 22px/1.5 var(--serif); letter-spacing: .08em; }
   .portrait-stage { padding-block: 10px 8px; }
   .heading { margin-bottom: 17px; }
   h1 { font-size: clamp(20px, 5.5svh, 24px); }
+  :lang(en) h1 { font-size: clamp(19px, 5svh, 23px); }
   .heading p { display: none; }
   .mark { width: max(12px, calc(var(--side) * .047)); }
   .slot { padding: 7%; }
@@ -1039,6 +1056,11 @@ h2 { margin: 0; font: 600 22px/1.5 var(--serif); letter-spacing: .08em; }
 }
 
 .paused *, .paused *::before, .paused *::after { animation-play-state: paused; }
+
+:lang(en) button { letter-spacing: .02em; }
+:lang(en) h1 { letter-spacing: .08em; }
+:lang(en) .heading p { letter-spacing: .04em; }
+:lang(en) h2 { letter-spacing: .02em; }
 
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after {
