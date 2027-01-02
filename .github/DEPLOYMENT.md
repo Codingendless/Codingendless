@@ -18,6 +18,8 @@ GitHub Actions 的 `ci.yml` 只运行测试和构建。Pages 不依赖 GitHub Ac
 
 ## 验证与回退
 
+部署完成后，可在 GitHub 的 **Actions → Validate site → Run workflow** 选择 `main` 手动验收正式域名。也可以在本机运行 `node scripts/verify-production.mjs`。检查会请求公开网址，核对 Cloudflare 响应、来信、跳转、产品预览接口及 404 页面。推送和拉取请求只做离线测试与构建，避免测到尚未更新的生产版本。
+
 1. 本机运行 `npm run build` 和 `npx wrangler@4 pages dev dist`。确认首页、中英文切换、产品预览、两封信和 404 页面可用。
 2. 发布后在 Pages 的 Deployments 核对生产提交。检查 `codingendless.pages.dev`、`codingendless.com`、`www.codingendless.com` 的 HTTPS 访问。旧链接 `/letters/2026.html`、`/letters/2027.html` 会跳转到对应的无扩展名地址。
 3. 检查 `/api/preview?slot=1` 返回 JSON，`/api/preview?slot=0` 返回 400。第三方页面未提供可用分享图时，空对象会触发已上传截图回退。
