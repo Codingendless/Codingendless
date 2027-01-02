@@ -14,7 +14,7 @@ Run `npm run build` to generate the deployable `dist/` directory. Run `npm run p
 
 ## Deployment
 
-Production deploys to `https://codingendless.com/` on UCloud via `.github/workflows/deploy.yml` whenever commits are pushed to `main`. See [DEPLOYMENT.md](../.github/DEPLOYMENT.md) for details.
+Cloudflare Pages builds the `main` branch using `npm test && npm run build` and deploys both `dist/` and Pages Functions. Run `npx wrangler@4 pages dev dist` after building to test the Pages runtime locally. See [DEPLOYMENT.md](../.github/DEPLOYMENT.md) for deployment and rollback instructions.
 
 Vercel's automatic Git deployments are disabled via `git.deploymentEnabled` in `vercel.json`. The local admin panel runs only on your machine; commit updated catalog and asset files to GitHub when ready to publish.
 
@@ -28,7 +28,7 @@ On desktop, hover a product tile to preview it; on touch devices, tap a tile. Th
 
 Website preview cards load in this order: **Open Graph image → uploaded screenshot → embedded iframe**. Missing, broken, or timed-out assets fall through to the next option. The iframe uses `previewUrl` (or `url` if omitted). Apps and products without a public URL always use uploaded images.
 
-Local dev, built preview, admin homepage, and UCloud production expose `GET /api/preview?slot=1` (1-indexed by catalog order) for published web products. Open Graph images are cached for 5 minutes, missing results for 1 minute, and errors retry after 15 seconds. Static-only hosting without `/api/preview` falls straight back to the uploaded screenshot.
+Local dev, built preview, the admin homepage, and Cloudflare Pages expose `GET /api/preview?slot=1` (1-indexed by catalog order) for published web products. Open Graph images are cached for 5 minutes, missing results for 1 minute, and errors retry after 15 seconds. Pages follows redirects only on the same host or its www variant. Static-only hosting without `/api/preview` falls straight back to the uploaded screenshot.
 
 The site supports Chinese and English: toggle via the button in the top-right corner (saved to `localStorage`), or force a language with `?lang=zh` / `?lang=en`. Optional English titles and descriptions live in `public/products.js` as `nameEn` and `descriptionEn`.
 

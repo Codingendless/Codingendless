@@ -7,6 +7,7 @@ const MAX_HTML_BYTES = 256 * 1024;
 const MAX_REDIRECTS = 3;
 const REQUEST_TIMEOUT = 3000;
 const HTML_CONTENT = /^(?:text\/html|application\/xhtml\+xml)(?:\s*;|$)/i;
+const REDIRECT_STATUSES = new Set([301, 302, 303, 307, 308]);
 
 const nonPublic = new BlockList();
 for (const [address, prefix] of [
@@ -131,9 +132,7 @@ function request(url, signal, localProxy) {
   });
 }
 
-async function readPreview(response, pageUrl) {
-  const contentType = response.headers["content-type"] ?? "";
-  if (response.headers["content-encoding"] && response.headers["content-encoding"] !== "identity") return {};
+async function readPreview(chunks, contentType, pageUrl) {
   const charset = contentType.match(/charset\s*=\s*["']?([^\s;"']+)/i)?.[1];
   let decoder;
   try {
@@ -144,7 +143,7 @@ async function readPreview(response, pageUrl) {
 
   let html = "";
   let size = 0;
-  for await (const chunk of response) {
+  for await (const chunk of chunks) {
     const slice = chunk.subarray(0, MAX_HTML_BYTES - size);
     const offset = Math.max(0, html.length - 32);
     html += decoder.decode(slice, { stream: true });
@@ -158,6 +157,10 @@ async function readPreview(response, pageUrl) {
   return parseOpenGraph(html + decoder.decode(), pageUrl);
 }
 
+function hasHtml(status, contentType) {
+  return status >= 200 && status < 300 && status !== 204 && status !== 205 && HTML_CONTENT.test(contentType);
+}
+
 export async function fetchOpenGraph(value, { localProxy = false } = {}) {
   const signal = AbortSignal.timeout(REQUEST_TIMEOUT);
   let url = publicUrl(value);
@@ -166,15 +169,57 @@ export async function fetchOpenGraph(value, { localProxy = false } = {}) {
     if (!url) throw new Error("Open Graph requires a public HTTP(S) URL");
     const response = await request(url, signal, url.origin === trustedOrigin);
     try {
-      if ([301, 302, 303, 307, 308].includes(response.statusCode) && response.headers.location) {
+      if (REDIRECT_STATUSES.has(response.statusCode) && response.headers.location) {
         url = publicUrl(response.headers.location, url);
         continue;
       }
-      const successful = response.statusCode >= 200 && response.statusCode < 300;
-      if (!successful || [204, 205].includes(response.statusCode) || !HTML_CONTENT.test(response.headers["content-type"] ?? "")) break;
-      return await readPreview(response, url);
+      const contentType = response.headers["content-type"] ?? "";
+      if (!hasHtml(response.statusCode, contentType)) break;
+      if (response.headers["content-encoding"] && response.headers["content-encoding"] !== "identity") break;
+      return await readPreview(response, contentType, url);
     } finally {
       response.destroy();
+    }
+  }
+  return {};
+}
+
+function siteHostname(url) {
+  return url.hostname.replace(/\.$/, "").replace(/^www\./, "");
+}
+
+export async function fetchOpenGraphOnPages(value, { fetchUrl = fetch } = {}) {
+  const firstUrl = publicUrl(value);
+  if (!firstUrl || isIP(firstUrl.hostname.replace(/^\[|\]$/g, ""))) {
+    throw new Error("Open Graph requires a public HTTP(S) hostname");
+  }
+  const signal = AbortSignal.timeout(REQUEST_TIMEOUT);
+  let url = firstUrl;
+  for (let redirects = 0; redirects <= MAX_REDIRECTS; redirects++) {
+    // Workers fetch blocks private DNS destinations. Restrict redirect hosts to the catalog site and its www variant.
+    const response = await fetchUrl(url, {
+      redirect: "manual",
+      signal,
+      headers: {
+        "Accept": "text/html, application/xhtml+xml",
+        "User-Agent": "CodingendlessPreview/1.0"
+      }
+    });
+    try {
+      const location = response.headers.get("location");
+      if (REDIRECT_STATUSES.has(response.status) && location) {
+        const target = publicUrl(location, url);
+        if (!target || siteHostname(target) !== siteHostname(firstUrl)) break;
+        if (url.protocol === "https:" && target.protocol !== "https:") break;
+        url = target;
+        continue;
+      }
+      const contentType = response.headers.get("content-type") ?? "";
+      if (!response.body || !hasHtml(response.status, contentType)) break;
+      return await readPreview(response.body, contentType, url);
+    } finally {
+      // Iteration cancels the stream when it exits early. Also close unread redirect and error bodies.
+      void response.body?.cancel().catch(() => {});
     }
   }
   return {};

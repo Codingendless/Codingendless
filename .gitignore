@@ -3,6 +3,8 @@
 /output/
 /.playwright-cli/
 /.vercel/
+/.wrangler/
+.dev.vars*
 /node_modules/
 /public/assets/portrait.png
 .env*
