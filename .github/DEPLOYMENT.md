@@ -6,6 +6,16 @@ Cloudflare Pages 项目 [codingendless](https://codingendless.pages.dev/) 通过
 
 GitHub Actions 的 `ci.yml` 只运行测试和构建。Pages 不依赖 GitHub Actions 的密钥。Vercel 的 Git 自动构建保持关闭。
 
+## 正式域名与跳转
+
+域名在阿里云注册，权威 DNS 由 Cloudflare 管理。恢复配置时，先确认 Cloudflare 的边缘证书已生效，覆盖 `codingendless.com` 和 `*.codingendless.com`。再通过 Pages 的 **Custom domains** 依次绑定 `codingendless.com` 和 `www.codingendless.com`，让 Pages 管理指向 `codingendless.pages.dev` 的两条代理记录。
+
+在 Cloudflare 站点的 **Rules → Redirect Rules** 中维护一条 308 跳转规则，勾选 **Preserve query string**。它将 HTTP 和 www 请求引导到 HTTPS 根域。重新部署 Pages 不会更新这条规则。
+
+- 匹配条件为 `(http.host eq "www.codingendless.com") or (http.host eq "codingendless.com" and not ssl)`。
+- 动态目标为 `concat("https://codingendless.com", http.request.uri.path)`。
+- 访问 `https://www.codingendless.com/letters/2026.html?lang=zh` 时，第一跳应为 `https://codingendless.com/letters/2026.html?lang=zh`，最终地址应为 `https://codingendless.com/letters/2026?lang=zh`。
+
 ## 验证与回退
 
 1. 本机运行 `npm run build` 和 `npx wrangler@4 pages dev dist`。确认首页、中英文切换、产品预览、两封信和 404 页面可用。
