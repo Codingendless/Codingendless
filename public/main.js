@@ -29,6 +29,7 @@ const replay = document.querySelector("#replay");
 const artwork = document.querySelector("#artwork");
 const langToggle = document.querySelector("#lang-toggle");
 const soundToggle = document.querySelector("#sound-toggle");
+const lettersLink = document.querySelector("#letters-link");
 const catalogOpenButton = document.querySelector("#catalog-open");
 const brandLink = document.querySelector(".brand");
 const metaDescription = document.querySelector('meta[name="description"]');
@@ -987,7 +988,11 @@ function applyLanguage(nextLang, { persist = false } = {}) {
     langToggle.title = copy.langSwitchLabel;
   }
   updateSoundButton();
+  lettersLink.querySelector(".label").textContent = copy.lettersLink;
+  lettersLink.setAttribute("aria-label", copy.lettersLinkLabel);
+  lettersLink.title = copy.lettersLinkLabel;
   catalogOpenButton.querySelector(".label").textContent = copy.catalogButton;
+  catalogOpenButton.setAttribute("aria-label", copy.catalogButton);
   headingText.textContent = copy.headingTitle;
   headingSubtitle.textContent = copy.headingSubtitle;
   wall.setAttribute("aria-label", copy.wallAria);

@@ -1,0 +1,254 @@
+:root {
+  --paper: #fbf7ee;
+  --ink: #232f31;
+  --accent: #904530;
+  --rule: #d5c4a6;
+  --gold: #f8d498;
+  --serif: Georgia, "Songti SC", "Noto Serif SC", STSong, SimSun, serif;
+  --ui: "PingFang SC", "Microsoft YaHei", "Noto Sans SC", sans-serif;
+  --width: 850px;
+  --gutter: clamp(24px, 8vw, 88px);
+}
+
+* { box-sizing: border-box; }
+body {
+  margin: 0;
+  background: #06141f;
+  color: var(--ink);
+  font: 18px/1.95 var(--serif);
+}
+
+body::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  background:
+    linear-gradient(#04101d52, #06172312 48%, #04101d70),
+    url("../assets/nightfall.webp") center / cover;
+}
+
+::selection { background: #e7c897; color: #16232d; }
+a { color: inherit; text-decoration: none; }
+a:focus-visible, summary:focus-visible { outline: 2px solid currentColor; outline-offset: 3px; }
+
+.masthead {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  background: #05131e;
+  color: #fff3dc;
+}
+
+.masthead nav, main {
+  width: min(var(--width), 100% - 48px);
+  margin-inline: auto;
+}
+
+.masthead nav {
+  display: flex;
+  align-items: center;
+  gap: clamp(18px, 4vw, 40px);
+  font: 16px/1 var(--serif);
+}
+
+.masthead a {
+  display: flex;
+  align-items: center;
+  gap: .45em;
+  height: 68px;
+  white-space: nowrap;
+}
+
+.home {
+  margin-right: auto;
+  font-size: 23px;
+  letter-spacing: -.03em;
+}
+
+.masthead a:not(.home) span { font: 14px var(--ui); letter-spacing: .08em; }
+.masthead a[aria-current] { box-shadow: inset 0 -2px var(--gold); }
+.masthead a[aria-current], .masthead a:hover { color: var(--gold); }
+
+main {
+  margin-block: 32px 64px;
+  padding: 0 var(--gutter);
+  background: var(--paper);
+  box-shadow: 0 16px 60px #0006;
+  outline: 1px solid #c3ac835e;
+  outline-offset: -10px;
+}
+
+.letterhead {
+  display: flex;
+  justify-content: space-between;
+  align-items: start;
+  gap: 12px;
+  padding: 62px 0 32px;
+  margin-bottom: 36px;
+  border-bottom: 1px solid var(--rule);
+}
+
+h1, h2, h3, p { margin: 0; }
+h1 {
+  font-size: clamp(30px, 5.2vw, 46px);
+  letter-spacing: .06em;
+  line-height: 1.4;
+}
+
+.letterhead p, details {
+  margin-top: 12px;
+  font-size: 16px;
+  line-height: 1.75;
+  color: #685c4f;
+}
+
+.stamp {
+  position: relative;
+  flex: 0 0 clamp(120px, 21vw, 184px);
+  aspect-ratio: 184 / 108;
+}
+
+.stamp::before, .stamp::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+}
+
+.stamp::before {
+  left: 48%;
+  transform: rotate(6deg);
+  background:
+    url("../assets/codingendless.svg") 90% 10% / 22% auto no-repeat,
+    url("../assets/nightfall.webp") left bottom / cover;
+  border: 7px solid #eadfc8;
+  mask:
+    linear-gradient(black, black) center / calc(100% - 6px) calc(100% - 6px) no-repeat,
+    radial-gradient(circle, transparent 2px, black 2.5px) -4px -4px / 8px 8px round;
+}
+
+.stamp::after {
+  background: url("./postmark.svg") center / contain no-repeat;
+  opacity: .84;
+}
+
+summary { cursor: pointer; width: fit-content; color: var(--accent); }
+details nav { padding-top: .5em; }
+details a { display: block; padding-block: .4em; }
+details a:hover, summary:hover, .postscript a:hover { text-decoration: underline; text-underline-offset: .28em; }
+
+article > p { margin-top: 1em; }
+article > p:first-of-type { font-size: 1.1em; }
+strong, h2, h3 { color: #163c42; }
+h2, h3 { line-height: 1.65; text-wrap: balance; }
+h2 { font-size: 1.42em; scroll-margin-top: 96px; }
+h3 { margin-top: 1.8em; font-size: 1.13em; }
+
+blockquote {
+  border-left: 2px solid #b18456;
+  padding-left: 1.1em;
+  margin: 1.5em 0;
+  color: #76472f;
+}
+
+hr {
+  width: 130px;
+  height: 14px;
+  margin: 2.4em auto;
+  border: none;
+  background: linear-gradient(var(--rule), var(--rule)) center / 100% 1px no-repeat;
+}
+
+hr::after {
+  content: "✦";
+  display: block;
+  width: 32px;
+  margin: auto;
+  background: var(--paper);
+  text-align: center;
+  font: 15px/14px serif;
+  color: #a07949;
+}
+
+ul { padding-left: 1.4em; margin: 1.2em 0; }
+li::marker { color: var(--accent); }
+li + li { margin-top: .5em; }
+
+table {
+  width: 100%;
+  border-collapse: collapse;
+  margin: 1.6em 0;
+  font: .88em/1.65 var(--ui);
+  text-align: left;
+}
+
+td, th { padding: .85em .65em; border-bottom: 1px solid var(--rule); text-wrap: balance; }
+thead { background: #ede6d7; }
+tbody th { width: 31%; font-weight: 500; }
+tr > :nth-child(2) { text-align: center; white-space: nowrap; color: var(--accent); }
+
+.signature {
+  margin: 2.2em 0 3em;
+  text-align: right;
+}
+
+.signature strong { font: 600 1.45em/1.8 "Kaiti SC", STKaiti, KaiTi, var(--serif); }
+.signature time { color: #685c4f; font-size: .9em; }
+.postscript {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  padding: 24px 0 32px;
+  border-top: 1px solid var(--rule);
+  color: var(--accent);
+  font: 15px/1.6 var(--ui);
+}
+
+.postscript a { padding-block: 10px; }
+.postscript a:first-child { white-space: nowrap; color: #685c4f; }
+.postscript a:last-child { text-align: right; }
+
+@media (max-width: 700px) {
+  :root { --gutter: clamp(20px, 6vw, 40px); }
+  body { font-size: 17px; }
+  .masthead nav { width: calc(100% - 36px); }
+  .masthead a { height: 56px; }
+  .home { font-size: clamp(16px, 4.6vw, 19px); }
+  .home img { width: 25px; height: auto; }
+  main { width: 100%; margin: 0; outline: none; }
+  .letterhead { padding: 40px 0 26px; margin-bottom: 28px; }
+  .letterhead p, details { font-size: 14px; }
+  h2 { font-size: 1.28em; scroll-margin-top: 80px; }
+  table { font-size: 14px; }
+  td, th { padding: .7em .35em; }
+  tbody th { width: 28%; }
+  .postscript { font-size: 14px; }
+}
+
+@media (max-width: 540px) {
+  .letterhead { --stamp-width: min(25vw, 112px); position: relative; display: block; }
+  .stamp { position: absolute; right: 0; top: 26px; width: var(--stamp-width); }
+  .stamp::before { border-width: 4px; }
+  h1 { margin-right: calc(var(--stamp-width) + 8px); font-size: 30px; }
+  h1:has(+ details) { font-size: clamp(19px, 6.3vw, 30px); }
+  .letterhead p, details { margin-top: 18px; }
+}
+
+@media (max-width: 360px) {
+  .home span { display: none; }
+  .home { width: 44px; }
+  .home img { width: 30px; }
+  .postscript { font-size: 13px; }
+}
+
+@media print {
+  @page { margin: 18mm; }
+  :root { --paper: white; }
+  body { background: white; font-size: 11pt; line-height: 1.75; }
+  body::before, .masthead, .stamp, details, .postscript { display: none; }
+  main { width: auto; margin: 0; padding: 0; outline: none; box-shadow: none; }
+  .letterhead { padding-top: 0; }
+  h2, h3, hr, .letterhead { break-after: avoid; }
+  .signature, blockquote, table { break-inside: avoid; }
+}
